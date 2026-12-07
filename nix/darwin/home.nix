@@ -188,6 +188,8 @@
             fasttext
           ]
         ))
+        pkgs.uv
+
       ];
 
       file_system = [ pkgs.fswatch ];

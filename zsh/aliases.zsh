@@ -33,6 +33,6 @@ alias SCREENSAVERS='cd "/Library/Application Support/com.apple.idleassetsd/Custo
 
 
 # python (standard) redefinitions
-alias pip=pip3
+# alias pip=pip3
 alias python2=python
-alias python=python3
+# alias python=python3

@@ -136,7 +136,7 @@ config.keys = {
 	},
 }
 -- config.macos_window_background_blur = 5
-config.macos_window_background_blur = modeDark and 5 or 50
+config.macos_window_background_blur = modeDark and 20 or 50
 config.send_composed_key_when_left_alt_is_pressed = false
 config.send_composed_key_when_right_alt_is_pressed = false
 config.use_fancy_tab_bar = false

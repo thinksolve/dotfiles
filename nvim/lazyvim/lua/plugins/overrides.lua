@@ -150,6 +150,7 @@ return {
   {
     -- extending treesitter languages
     "nvim-treesitter/nvim-treesitter",
+    build = ":TSUpdate",
     opts = {
       ensure_installed = {
         "zsh",

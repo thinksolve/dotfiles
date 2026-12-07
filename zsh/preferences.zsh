@@ -33,4 +33,17 @@ setopt always_to_end            # move cursor to end after completion
 setopt extended_glob            # better pattern matching
 
 
+# ── History: only persist successful commands ──
+autoload -Uz add-zsh-hook
+_hist_last=
+_hist_zshaddhistory() { _hist_last=$1; return 2 }
+_hist_precmd() {
+  local rc=$?
+  (( rc == 0 )) && [[ -n $_hist_last ]] && print -sr -- "${_hist_last%%$'\n'}"
+  _hist_last=
+}
+add-zsh-hook zshaddhistory _hist_zshaddhistory
+add-zsh-hook precmd _hist_precmd
+
+
 

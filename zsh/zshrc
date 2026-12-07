@@ -38,6 +38,23 @@ fi
    # echo "cleanup fired for $$" >> /tmp/cleanup.log
  }
 
+
+mp4gif_url() {
+    local url="$1"
+    local output="${2:-output.gif}"
+    local tmp
+    tmp="$(mktemp --suffix=.mp4)"
+
+    yt-dlp -f "bv*[height<=480]+ba/b[height<=480]/b" \
+        --merge-output-format mp4 \
+        -o "$tmp" "$url" &&
+    mp4gif "$tmp" "$output"
+
+    local status=$?
+    rm -f "$tmp"
+    return "$status"
+}
+
  trap on_exit EXIT HUP 
  #subtle bug all along: HUP is needed on mac when terminal window closes (SIGHUP sent)
  #explains why without it and running 'time zsh -ic exit' things would work still, 

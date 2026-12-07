@@ -19,7 +19,7 @@
 
   };
 
-  outputs =
+  outputs = 
     inputs@{
       self,
       home-manager,

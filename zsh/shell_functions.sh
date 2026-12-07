@@ -1,7 +1,63 @@
 #!/usr/bin/env bash
 
+function rgs() {
+  local pattern
+  local input
+  input=$(cat)
+
+  while IFS= read -r pattern; do
+    printf '%s\n' "$input" | rg "$pattern"
+  done < <(printf '%s' "$1" | tr '|' '\n')
+}
+
+function mp4gif() {
+  local input="${1:--}"
+  local output="${2:-output.gif}"
+  local fps="${3:-8}"
+  local width="${4:-320}"
+  local colors="${5:-64}"
+
+  if [[ "$input" == "-" ]]; then
+    ffmpeg -hide_banner -loglevel error -i pipe:0 \
+      -vf "fps=${fps},scale=${width}:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=${colors}[p];[b][p]paletteuse=dither=bayer:bayer_scale=5" \
+      -loop 0 -y "$output"
+  else
+    ffmpeg -hide_banner -loglevel error -i "$input" \
+      -vf "fps=${fps},scale=${width}:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=${colors}[p];[b][p]paletteuse=dither=bayer:bayer_scale=5" \
+      -loop 0 -y "$output"
+  fi
+}
+
+function yt-gif() {
+  local url="$1"
+  local output="${2:-output.gif}"
+  local tmpdir
+  local video
+  local exit_code
+
+  tmpdir="$(mktemp -d)" || return 1
+
+  video="$(yt-dlp \
+    --no-playlist \
+    --no-progress \
+    --no-simulate \
+    --print after_move:filepath \
+    -o "$tmpdir/video.%(ext)s" \
+    "$url")" || {
+    exit_code=$?
+    trash-put -f "$tmpdir"
+    return "$exit_code"
+  }
+
+  mp4gif "$video" "$output"
+  exit_code=$?
+
+  trash-put -f "$tmpdir"
+  return "$exit_code"
+}
+
 #better than fzf-rga provided on: https://github.com/phiresky/ripgrep-all/wiki/fzf-Integrations
-lrga() {
+function lrga() {
   local rg_cmd="rga --files-with-matches"
   local selected_file
 
@@ -21,7 +77,7 @@ lrga() {
 }
 
 # better ps grep
-psg() {
+function psg() {
   if [[ -z $1 ]]; then
     echo "Usage: psg <pattern1> [pattern2...]"
     return 1
@@ -33,7 +89,7 @@ psg() {
   ps aux | grep -E "$pattern"
 }
 
-toggle_theme() {
+function toggle_theme() {
   # [[ -o interactive ]] || return
   local theme_file="$HOME/.colorscheme"
   local current mode
@@ -56,7 +112,7 @@ toggle_theme() {
 }
 
 #rg filter .. first arugment is the char to be filered out``
-rgf() {
+function rgf() {
   local comment_char=$1
   local pattern=$2
   $()$()
@@ -73,7 +129,7 @@ rgf() {
 
 #NOTE: temporary code .. to be used inside 'recent' script for instance
 # 'wezterm imgcat' doesnt work inside fzf preview string context
-img_preview() {
+function img_preview() {
   local img="$1"
 
   case "$TERM_PROGRAM" in
@@ -103,7 +159,7 @@ img_preview() {
 }
 
 # fuzzy live grep, then open in nvim at the line!
-lrg() {
+function lrg() {
   local rg_cmd="rg --sort path --no-heading --color=always --line-number --column"
 
   local selected
@@ -124,7 +180,7 @@ lrg() {
   nvim "$file" +"$line"
 }
 
-sg() {
+function sg() {
   local target=${1:-$PWD}
   local rg_target file_cmd
 
@@ -147,11 +203,11 @@ sg() {
     < <(eval "$file_cmd")
 }
 
-sgr() {
+function sgr() {
   sg "$(cat $RECENT_DB)"
 }
 
-aa() {
+function aa() {
   #short circuit if abbr doesnt exist ... so fzf doesnt run
   local abbr_list
   abbr_list=$(abbr list) || return 1
@@ -161,7 +217,7 @@ aa() {
 }
 
 # simpler version of 'rat' without bells and whistles
-strip() {
+function strip() {
   [[ (-p /dev/stdin && -z $1) || (! -p /dev/stdin && -z $2) ]] && {
     echo "usage: ... | strip CHAR" >&2
     echo "usage: strip CHAR [FILE]" >&2
@@ -173,7 +229,7 @@ strip() {
 }
 
 # ----- Note these functions registered work with completion system, so their 'compdefs' are defined in after_compinit.zsh
-wdef() {
+function wdef() {
   if [[ $1 ]]; then
 
     type "$1" 2>/dev/null | awk '{print $NF}'
@@ -182,7 +238,7 @@ wdef() {
   fi
 }
 
-fbat() {
+function fbat() {
   (($#)) && functions "$1" | bat -l zsh --color=always ||
     echo "Usage: fbat <function>"
 }
@@ -232,11 +288,11 @@ fbat() {
 #         echo "Dev env ready in $(basename "$target")"
 # }
 
-apps() {
+function apps() {
   open -a "$(ls /Applications | fzf)"
 }
 
-detect_bg_ghostty() {
+function detect_bg_ghostty() {
   local line=$(ghostty +show-config 2>/dev/null | grep '^background =' || echo "")
   if [ -z "$line" ]; then
     echo "dark"
@@ -250,7 +306,7 @@ detect_bg_ghostty() {
   [ "$luma" -gt 50000 ] && echo "light" || echo "dark"
 }
 
-detect_bg_universal() {
+function detect_bg_universal() {
   # Only run in interactive terminals that support it
   [[ -t 1 ]] || {
     echo "dark"
@@ -283,7 +339,7 @@ detect_bg_universal() {
   ((luma > 32767)) && echo "light" || echo "dark"
 }
 
-detect_bg_grok() {
+function detect_bg_grok() {
   # Save current tty settings
   old_tty=$(stty -g) 2>/dev/null || old_tty=""
 
@@ -374,7 +430,7 @@ detect_bg_grok() {
 #   ((luma > 32767)) && echo light || echo dark
 # }
 
-detect_bg_kimi() {
+function detect_bg_kimi() {
   local reply
   printf '\e]11;?\e\\'
   IFS= read -d '\' -t 0.05 reply
@@ -513,7 +569,7 @@ BASH
 }
 
 #WIP: probably delete soon
-getBetween() {
+function getBetween() {
   local startPattern="$1"
   local endPattern="$2"
   local file="$3"
@@ -525,7 +581,7 @@ getBetween() {
   ' "$file"
 }
 
-media_preview() {
+function media_preview() {
   local base_name=$(basename "$1")
   local safe_name=${base_name//[^[:alnum:]._-]/_}
   local hash=$(printf '%s' "$1" | md5sum | cut -d' ' -f1)
@@ -547,7 +603,7 @@ media_preview() {
   [[ -f $tmp ]] && kitten icat --silent --transfer-mode=file "$tmp" 2>/dev/null || echo "Preview unavailable"
 }
 
-video_preview() {
+function video_preview() {
   # local tmp="/tmp/video-preview-$$.png"
   local base_name=$(basename "$1")
   local safe_name=${base_name//[^[:alnum:]._-]/_} # replace junk with _
@@ -559,7 +615,7 @@ video_preview() {
 
 }
 
-pdf_preview() {
+function pdf_preview() {
   # local tmp="/tmp/pdf-preview-$$"
 
   local base_name=$(basename "$1")
@@ -675,7 +731,7 @@ fzd_shells_init() {
   : >"/tmp/fzd_sessions/$$" ## null redirect `: >` is cheapest form of (over)writing file
 }
 
-fzd_shells_cleanup() {
+function fzd_shells_cleanup() {
   command rm -f "/tmp/fzd_sessions/$$"
 
   # VARIANT 1: hardcode true path of /tmp which is /private/tmp for macos
@@ -730,7 +786,7 @@ function fzd() {
     --bind "ctrl-d:become(zsh -ic 'fzd full {}')"
   )
 
-  menu_cycle() {
+  function menu_cycle() {
     setopt localoptions no_notify no_monitor 2>/dev/null || true
     #this line finally ensures no garbage messages forwarded to terminal, nor fzf input
 
@@ -1461,7 +1517,7 @@ function diffy() {
 #NOTE: WIP but idea is to keep modular zsh files but also create a flattened zshrc final file
 # whis utility allows to see 'live changes' to the modular file while still seeing
 # the final flat output zshrc file
-demo-watch() {
+function demo-watch() {
   local dir=/tmp/demo-zsh
   local preview=$dir/flat.zsh
 
@@ -1757,7 +1813,7 @@ function getBundleId() {
 }
 
 # just works .. from chatgpt feb2 2026, doesnt run into the comment char '--' edge case as in previous versions of bat
-rat() {
+function rat() {
   local bat_mode=''
   local bat_lang=''
   while [[ $1 == -* ]]; do
@@ -2478,7 +2534,7 @@ function remove_h_old() {
   echo "Removed $removed_count instance(s) of '$command_to_remove' from history."
 }
 
-remove_from_history() {
+function remove_from_history() {
   if [ -z "$1" ]; then
     echo "Usage: remove_from_history 'command to remove'"
     return 1
@@ -2955,6 +3011,6 @@ function ls_show_files() {
 # }
 #
 
-get_yt_title() {
+function get_yt_title() {
   curl -s "$1" | htmlq -t title | sed 's/ - YouTube$//'
 }
