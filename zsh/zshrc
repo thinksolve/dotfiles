@@ -55,11 +55,11 @@ mp4gif_url() {
     return "$status"
 }
 
- # trap on_exit EXIT HUP 
+ trap on_exit EXIT HUP 
  #subtle bug all along: HUP is needed on mac when terminal window closes (SIGHUP sent)
  #explains why without it and running 'time zsh -ic exit' things would work still, 
  #but not when closing and re-opening terminal window!
  
-trap on_exit EXIT
-trap 'exit 129' HUP
+# trap on_exit EXIT
+# trap 'exit 129' HUP
 

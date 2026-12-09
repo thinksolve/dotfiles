@@ -1,5 +1,33 @@
 #!/usr/bin/env bash
 
+# useful when terminal tools expose --help content that can be fzf'd over
+function helpf() {
+  if (($# == 0)); then
+    echo "Usage: flags <command>"
+    return 1
+  fi
+
+  "$@" --help 2>&1 | awk '
+    /^[[:space:]]*(-[[:alnum:]]|--[[:alnum:]])/ {
+      if (block) printf "%s%c", block, 0
+      block = $0
+      next
+    }
+    {
+      if (block) block = block "\n" $0
+    }
+    END {
+      if (block) printf "%s%c", block, 0
+    }
+  ' | fzf \
+    --read0 \
+    --height=85% \
+    --layout=reverse \
+    --border \
+    --preview 'printf "%s\n" {}' \
+    --preview-window='right:60%:wrap'
+}
+
 function show-script-function() {
   if [[ $# -ne 2 ]]; then
     echo "Usage: show-script-function FUNCTION FILE"
@@ -7,26 +35,6 @@ function show-script-function() {
   fi
 
   sed -n "/^${1}() {/,/^}/p" "$2"
-}
-
-function phonon-start() {
-  command phonon-server start "$@"
-}
-
-function phonon-stop() {
-  command phonon-server stop "$@"
-}
-
-function phonon-status() {
-  command phonon-server status "$@"
-}
-
-function phonon-restart() {
-  command phonon-server restart "$@"
-}
-
-function phonon-record() {
-  command phonon-server record "$@"
 }
 
 function vtt() {
@@ -508,7 +516,7 @@ function detect_bg_kimi() {
 }
 
 # does what `ls -l` should have done (list final symlink targets)
-lsl() {
+function lsl() {
   local dir f
   setopt glob_dots # <-- let * see dot-file (zsh specific)
 
@@ -525,11 +533,11 @@ lsl() {
 }
 
 # editable list from lsl
-lse() {
+function lse() {
   lsl "${@:-.}" | fzf -m | awk '{print $1}' | xargs -r nvim
 }
 
-which_theme() {
+function which_theme() {
   setopt localoptions nocasematch
   local theme="$1"
   local lightmodes='(light|day|dawn|white|latte)'
@@ -557,11 +565,11 @@ which_theme() {
   echo "dark (fallback)"
 }
 
-current_theme_ghostty_og() {
+function current_theme_ghostty_og() {
   which_theme "$(grep '^[^#]*theme' ~/.dotfiles/ghostty/config | cut -d= -f2)"
 }
 
-current_theme_ghostty() {
+function current_theme_ghostty() {
 
   local config="$HOME/.dotfiles/ghostty/config"
   local cache="$HOME/.cache/ghostty_theme"
@@ -590,7 +598,7 @@ current_theme_ghostty() {
 # export BAT_THEME="$(detect_bg_universal)"
 # export BAT_THEME="$(detect_bg_ghostty)"
 
-compare_dirs() {
+function compare_dirs() {
   local dir1=$1 dir2=$2
   if [[ ! -d $dir1 || ! -d $dir2 ]]; then
     echo 'both arguments have to be directories'
@@ -598,8 +606,9 @@ compare_dirs() {
 
   difft <(ls $dir1 | sort) <(ls $dir2 | sort)
 }
+
 #WIP
-workspace() {
+function workspace() {
   # preview_string='if [ -d {} ]; then
   #                         tree -L 2 {};
   #                 elif [ -f {} ]; then
@@ -775,7 +784,7 @@ function editable_path() {
   return 1
 }
 
-fzd_shells_init() {
+function fzd_shells_init() {
   [[ -o interactive ]] || return
   mkdir -p /tmp/fzd_sessions
 

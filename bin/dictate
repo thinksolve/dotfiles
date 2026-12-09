@@ -1,0 +1,210 @@
+#!/usr/bin/env bash
+
+PHONON_PORT="${PHONON_PORT:-8010}"
+PHONON_URL="http://127.0.0.1:${PHONON_PORT}"
+PHONON_LOG="/tmp/phonon-server.log"
+PHONON_PID="/tmp/phonon-server.pid"
+
+phonon_server_start() {
+  # Reuse an existing healthy server.
+  if curl -fsS --max-time 2 \
+    "$PHONON_URL/v1/models" >/dev/null 2>&1; then
+    echo "Phonon is already running."
+    return 0
+  fi
+
+  # Don't start another process if the port is occupied.
+  if lsof -nP -iTCP:8010 -sTCP:LISTEN >/dev/null 2>&1; then
+    echo "Port $PHONON_PORT is occupied, but Phonon isn't responding."
+    echo "Inspect with: lsof -nP -iTCP:$PHONON_PORT -sTCP:LISTEN"
+    return 1
+  fi
+
+  echo "Starting Phonon..."
+
+  # fermion serve phonon-2 --port 8010 \
+  #   > "$PHONON_LOG" 2>&1 &!
+
+  fermion serve phonon-2 --port "$PHONON_PORT" \
+    >"$PHONON_LOG" 2>&1 &
+
+  local server_pid=$!
+  echo "$server_pid" >"$PHONON_PID"
+
+  for i in {1..60}; do
+    if curl -fsS --max-time 1 \
+      "$PHONON_URL/v1/models" >/dev/null 2>&1; then
+      echo "Phonon ready on port $PHONON_PORT (PID $server_pid)."
+      return 0
+    fi
+    sleep 1
+  done
+
+  echo "Phonon failed to start. Check $PHONON_LOG"
+  return 1
+}
+
+phonon_status() {
+  if curl -fsS --max-time 2 \
+    "$PHONON_URL/v1/models" >/dev/null 2>&1; then
+    echo "Phonon is running on port $PHONON_PORT (PID $(cat $PHONON_PID))"
+  else
+    echo "Phonon is not responding."
+  fi
+}
+
+phonon_transcribe() {
+  local audio="$1"
+
+  echo
+  echo "Transcribing..."
+
+  curl --fail-with-body -sS \
+    "$PHONON_URL/v1/audio/transcriptions" \
+    -F "file=@$audio" \
+    -F response_format=text
+
+  local status=$?
+
+  rm -f "$audio"
+  return "$status"
+}
+
+#this now (dec 9, 2026 @ 3:26pm EST) works both with ctrl-c in the same terminal or phonon-stop in another shell environment
+phonon_record() {
+  phonon_server_start >&2 || return 1
+
+  local pidfile="/tmp/phonon-record.pid"
+
+  if [[ -f "$pidfile" ]] && kill -0 "$(<"$pidfile")" 2>/dev/null; then
+    echo "A recording is already in progress." >&2
+    return 1
+  fi
+
+  local audio
+  audio=$(mktemp /tmp/phonon-XXXXXX.wav) || return 1
+
+  ffmpeg -nostdin -y -hide_banner -loglevel error \
+    -f avfoundation -i ":1" \
+    -ac 1 -ar 16000 -c:a pcm_s16le \
+    "$audio" &
+  local pid=$!
+  echo "$pid" >"$pidfile"
+
+  # Ctrl-C: the tty already delivered SIGINT to ffmpeg, so bash must NOT
+  # forward it again. A no-op handler just keeps bash from dying.
+  # TERM doesn't come from the tty, so forward that one (as a single INT).
+  trap ':' INT
+  trap 'kill -INT "$pid" 2>/dev/null' TERM
+
+  echo "Recording... Ctrl+C (or 'phonon-server stop') to transcribe." >&2
+
+  # wait returns early when a trapped signal arrives, so loop until
+  # ffmpeg has really exited and finalized the file
+  while kill -0 "$pid" 2>/dev/null; do
+    wait "$pid" 2>/dev/null
+  done
+
+  trap - INT TERM
+  rm -f "$pidfile"
+
+  if [[ ! -s "$audio" ]]; then
+    echo "No recording produced." >&2
+    rm -f "$audio"
+    return 1
+  fi
+
+  phonon_transcribe "$audio"
+}
+
+phonon_stop() {
+  local pidfile="/tmp/phonon-record.pid"
+
+  if [[ ! -f "$pidfile" ]]; then
+    echo "No recording in progress."
+    return 1
+  fi
+
+  local pid
+  pid=$(<"$pidfile")
+
+  if kill -0 "$pid" 2>/dev/null; then
+    kill -INT "$pid"
+    echo "Stopping recording..."
+  else
+    echo "Recording process not found."
+    rm -f "$pidfile"
+    return 1
+  fi
+}
+
+#kills persistent server
+phonon_server_stop() {
+  if [[ ! -f "$PHONON_PID" ]]; then
+    echo "No managed Phonon PID file."
+    return 1
+  fi
+
+  local pid=$(cat "$PHONON_PID")
+
+  if kill -0 "$pid" 2>/dev/null; then
+    kill "$pid"
+    echo "Stopped Phonon (PID $pid)."
+  else
+    echo "Phonon process already stopped."
+  fi
+
+  rm -f "$PHONON_PID"
+}
+
+phonon_toggle() {
+  local pidfile="/tmp/phonon-record.pid"
+  if [[ -f "$pidfile" ]] && kill -0 "$(<"$pidfile")" 2>/dev/null; then
+    phonon_stop
+  else
+    phonon_record
+  fi
+}
+
+usage() {
+  cat <<'EOF'
+Usage: dictate [command]
+
+  (none)|record    Start recording (starts the server if needed)
+  stop             Finish recording and transcribe
+  toggle           Start if idle, stop if recording
+
+  server start     Start the transcription server
+  server stop      Stop the server
+  server restart   Stop, then start the server
+  server status    Show server status
+EOF
+}
+
+die_usage() {
+  [[ -n "$1" ]] && echo "dictate: $1" >&2
+  usage >&2
+  exit 2
+}
+
+case "${1:-record}" in
+record) phonon_record ;;
+stop) phonon_stop ;;
+toggle) phonon_toggle ;;
+server)
+  case "${2:-}" in
+  start) phonon_server_start ;;
+  stop) phonon_server_stop ;;
+  restart)
+    phonon_server_stop
+    sleep 1
+    phonon_server_start
+    ;;
+  status) phonon_status ;;
+  "") die_usage "server: missing subcommand" ;;
+  *) die_usage "server: unknown subcommand '$2'" ;;
+  esac
+  ;;
+-h | --help | help) usage ;;
+*) die_usage "unknown command '$1'" ;;
+esac
