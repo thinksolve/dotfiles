@@ -9,7 +9,8 @@ wrap = "yes"
 [opener]
 edit = [
   # { run = 'nvim "$@"', block = true } ## old syntax using $@
-  { run = 'nvim %s', block = true, desc = "Neovim" }
+  { run = 'recent %s', block = true, desc = "open with recent" },
+  { run = 'nvim %s', block = true, desc = "open with Neovim" }
 ]
 
 # currently needed since some text files like '.lua' defualt to emacs for some reason
