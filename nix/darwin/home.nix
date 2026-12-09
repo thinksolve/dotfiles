@@ -99,6 +99,7 @@
 
     // (outOfStoreLinks ".local/" "${dotfiles_dir}/" [
       "bin/recent"
+      "bin/phonon-server"
       "bin/yt-txt"
       "bin/bat"
       "bin/fzf" # added a default binding for refresh, which currently wezterm targets during theme toggle
