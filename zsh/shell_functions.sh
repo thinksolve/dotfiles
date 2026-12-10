@@ -1,5 +1,46 @@
 #!/usr/bin/env bash
 
+function record-earbuds-wip() {
+  local outfile="${1:-/tmp/recording-test.wav}"
+
+  local ext
+  ext=$(printf '%s' "${outfile##*.}" | tr '[:upper:]' '[:lower:]')
+
+  case "$ext" in
+  wav | flac | mp3 | m4a | aac | ogg | opus | aiff | caf) ;;
+  *)
+    echo "Unsupported audio extension: .$ext" >&2
+    return 1
+    ;;
+  esac
+
+  local dir
+  dir=$(dirname -- "$outfile")
+  if [[ ! -d "$dir" ]]; then
+    echo "Directory does not exist: $dir" >&2
+    return 1
+  fi
+
+  local codec=()
+  [[ $ext == wav ]] && codec=(-c:a pcm_s16le)
+
+  #main logic
+  echo "Recording to $outfile... hit Ctrl-C to transcribe" >&2
+  ffmpeg -y -hide_banner -loglevel error \
+    -f avfoundation -i ":BlackHole 16ch" \
+    -af "pan=mono|c0=0.5*c0+0.5*c1" \
+    -ar 16000 -ac 1 "${codec[@]}" "$outfile"
+
+  if [[ ! -s "$outfile" ]]; then
+    echo "No recording produced." >&2
+    return 1
+  fi
+
+  curl -s http://127.0.0.1:8010/v1/audio/transcriptions \
+    -F "file=@$outfile" -F response_format=text
+  echo
+}
+
 # useful when terminal tools expose --help content that can be fzf'd over
 function helpf() {
   if (($# == 0)); then
