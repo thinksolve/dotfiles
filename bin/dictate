@@ -5,6 +5,71 @@ PHONON_URL="http://127.0.0.1:${PHONON_PORT}"
 PHONON_LOG="/tmp/phonon-server.log"
 PHONON_PID="/tmp/phonon-server.pid"
 
+PHONON_MIC_NAME="${PHONON_MIC_NAME:-MacBook Air Microphone}"
+PHONON_EAR_NAME="${PHONON_EAR_NAME:-BlackHole 16ch}"
+
+phonon_record() {
+  local source="${1:-mic}" input
+  local filter=() chan=()
+
+  case "$source" in
+  mic)
+    input=":$PHONON_MIC_NAME"
+    chan=(-ac 1)
+    ;;
+  earbuds)
+    input=":$PHONON_EAR_NAME"
+    # BlackHole has 16 channels: mix the stereo pair down to mono explicitly.
+    # (-ac 1 can't downmix a 16-channel device.)
+    filter=(-af "pan=mono|c0=0.5*c0+0.5*c1")
+    ;;
+  *)
+    echo "Unknown source '$source' (use mic or earbuds)." >&2
+    return 1
+    ;;
+  esac
+
+  phonon_server_start >&2 || return 1
+
+  local pidfile="/tmp/phonon-record.pid"
+
+  if [[ -f "$pidfile" ]] && kill -0 "$(<"$pidfile")" 2>/dev/null; then
+    echo "A recording is already in progress." >&2
+    return 1
+  fi
+
+  local audio
+  audio=$(mktemp /tmp/phonon-XXXXXX.wav) || return 1
+
+  ffmpeg -nostdin -y -hide_banner -loglevel error \
+    -f avfoundation -i "$input" \
+    "${filter[@]}" "${chan[@]}" \
+    -ar 16000 -c:a pcm_s16le \
+    "$audio" &
+  local pid=$!
+  echo "$pid" >"$pidfile"
+
+  trap ':' INT
+  trap 'kill -INT "$pid" 2>/dev/null' TERM
+
+  echo "Recording ($source)... Ctrl+C (or 'dictate stop') to transcribe." >&2
+
+  while kill -0 "$pid" 2>/dev/null; do
+    wait "$pid" 2>/dev/null
+  done
+
+  trap - INT TERM
+  rm -f "$pidfile"
+
+  if [[ ! -s "$audio" ]]; then
+    echo "No recording produced." >&2
+    rm -f "$audio"
+    return 1
+  fi
+
+  phonon_transcribe "$audio"
+}
+
 phonon_server_start() {
   # Reuse an existing healthy server.
   if curl -fsS --max-time 2 \
@@ -25,7 +90,8 @@ phonon_server_start() {
   # fermion serve phonon-2 --port 8010 \
   #   > "$PHONON_LOG" 2>&1 &!
 
-  fermion serve phonon-2 --port "$PHONON_PORT" \
+  # fermion serve phonon-2 --port "$PHONON_PORT" \
+  fermion serve phonon-2.5-en --port "$PHONON_PORT" \
     >"$PHONON_LOG" 2>&1 &
 
   local server_pid=$!
@@ -71,51 +137,51 @@ phonon_transcribe() {
 }
 
 #this now (dec 9, 2026 @ 3:26pm EST) works both with ctrl-c in the same terminal or phonon-stop in another shell environment
-phonon_record() {
-  phonon_server_start >&2 || return 1
-
-  local pidfile="/tmp/phonon-record.pid"
-
-  if [[ -f "$pidfile" ]] && kill -0 "$(<"$pidfile")" 2>/dev/null; then
-    echo "A recording is already in progress." >&2
-    return 1
-  fi
-
-  local audio
-  audio=$(mktemp /tmp/phonon-XXXXXX.wav) || return 1
-
-  ffmpeg -nostdin -y -hide_banner -loglevel error \
-    -f avfoundation -i ":1" \
-    -ac 1 -ar 16000 -c:a pcm_s16le \
-    "$audio" &
-  local pid=$!
-  echo "$pid" >"$pidfile"
-
-  # Ctrl-C: the tty already delivered SIGINT to ffmpeg, so bash must NOT
-  # forward it again. A no-op handler just keeps bash from dying.
-  # TERM doesn't come from the tty, so forward that one (as a single INT).
-  trap ':' INT
-  trap 'kill -INT "$pid" 2>/dev/null' TERM
-
-  echo "Recording... Ctrl+C (or 'phonon-server stop') to transcribe." >&2
-
-  # wait returns early when a trapped signal arrives, so loop until
-  # ffmpeg has really exited and finalized the file
-  while kill -0 "$pid" 2>/dev/null; do
-    wait "$pid" 2>/dev/null
-  done
-
-  trap - INT TERM
-  rm -f "$pidfile"
-
-  if [[ ! -s "$audio" ]]; then
-    echo "No recording produced." >&2
-    rm -f "$audio"
-    return 1
-  fi
-
-  phonon_transcribe "$audio"
-}
+# phonon_record_old() {
+#   phonon_server_start >&2 || return 1
+#
+#   local pidfile="/tmp/phonon-record.pid"
+#
+#   if [[ -f "$pidfile" ]] && kill -0 "$(<"$pidfile")" 2>/dev/null; then
+#     echo "A recording is already in progress." >&2
+#     return 1
+#   fi
+#
+#   local audio
+#   audio=$(mktemp /tmp/phonon-XXXXXX.wav) || return 1
+#
+#   ffmpeg -nostdin -y -hide_banner -loglevel error \
+#     -f avfoundation -i ":1" \
+#     -ac 1 -ar 16000 -c:a pcm_s16le \
+#     "$audio" &
+#   local pid=$!
+#   echo "$pid" >"$pidfile"
+#
+#   # Ctrl-C: the tty already delivered SIGINT to ffmpeg, so bash must NOT
+#   # forward it again. A no-op handler just keeps bash from dying.
+#   # TERM doesn't come from the tty, so forward that one (as a single INT).
+#   trap ':' INT
+#   trap 'kill -INT "$pid" 2>/dev/null' TERM
+#
+#   echo "Recording... Ctrl+C (or 'phonon-server stop') to transcribe." >&2
+#
+#   # wait returns early when a trapped signal arrives, so loop until
+#   # ffmpeg has really exited and finalized the file
+#   while kill -0 "$pid" 2>/dev/null; do
+#     wait "$pid" 2>/dev/null
+#   done
+#
+#   trap - INT TERM
+#   rm -f "$pidfile"
+#
+#   if [[ ! -s "$audio" ]]; then
+#     echo "No recording produced." >&2
+#     rm -f "$audio"
+#     return 1
+#   fi
+#
+#   phonon_transcribe "$audio"
+# }
 
 phonon_stop() {
   local pidfile="/tmp/phonon-record.pid"
@@ -137,6 +203,69 @@ phonon_stop() {
     return 1
   fi
 }
+
+# wip to replace phonon_record; can handle mic and blackhole setups
+# phonon_recordd() {
+#   local mode="${1:-mic}"
+#   local input
+#   local filters=()
+#
+#   case "$mode" in
+#   mic)
+#     input=":1"
+#     ;;
+#   earbuds)
+#     input=":BlackHole 16ch"
+#     filters=(-af "pan=mono|c0=0.5*c0+0.5*c1")
+#     ;;
+#   *)
+#     echo "Unknown recording mode: $mode" >&2
+#     echo "Usage: phonon_recordd [mic|earbuds]" >&2
+#     return 1
+#     ;;
+#   esac
+#
+#   phonon_server_start >&2 || return 1
+#
+#   local pidfile="/tmp/phonon-record.pid"
+#
+#   if [[ -f "$pidfile" ]] && kill -0 "$(<"$pidfile")" 2>/dev/null; then
+#     echo "A recording is already in progress." >&2
+#     return 1
+#   fi
+#
+#   local audio
+#   audio=$(mktemp /tmp/phonon-XXXXXX.wav) || return 1
+#
+#   ffmpeg -nostdin -y -hide_banner -loglevel error \
+#     -f avfoundation -i "$input" \
+#     "${filters[@]}" \
+#     -ac 1 -ar 16000 -c:a pcm_s16le \
+#     "$audio" &
+#
+#   local pid=$!
+#   echo "$pid" >"$pidfile"
+#
+#   trap ':' INT
+#   trap 'kill -INT "$pid" 2>/dev/null' TERM
+#
+#   echo "Recording ($mode)... Ctrl+C (or 'dictate stop') to transcribe." >&2
+#
+#   while kill -0 "$pid" 2>/dev/null; do
+#     wait "$pid" 2>/dev/null
+#   done
+#
+#   trap - INT TERM
+#   rm -f "$pidfile"
+#
+#   if [[ ! -s "$audio" ]]; then
+#     echo "No recording produced." >&2
+#     rm -f "$audio"
+#     return 1
+#   fi
+#
+#   phonon_transcribe "$audio"
+# }
 
 #kills persistent server
 phonon_server_stop() {
@@ -162,7 +291,7 @@ phonon_toggle() {
   if [[ -f "$pidfile" ]] && kill -0 "$(<"$pidfile")" 2>/dev/null; then
     phonon_stop
   else
-    phonon_record
+    phonon_record "${1:-mic}"
   fi
 }
 
@@ -188,9 +317,10 @@ die_usage() {
 }
 
 case "${1:-record}" in
-record) phonon_record ;;
+record | mic) phonon_record mic ;;
+earbuds) phonon_record earbuds ;;
 stop) phonon_stop ;;
-toggle) phonon_toggle ;;
+toggle) phonon_toggle "${2:-mic}" ;;
 server)
   case "${2:-}" in
   start) phonon_server_start ;;
