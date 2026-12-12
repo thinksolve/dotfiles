@@ -1,5 +1,28 @@
 #!/usr/bin/env bash
 
+function rgn() {
+  _rgn_usage() {
+    print -u2 "usage: rgn <pattern> <dir>"
+    print -u2 "  example: rgn '\\/\\.colorscheme' \"\$DOTFILES\""
+  }
+  if [ "$#" -lt 2 ]; then
+    _rgn_usage
+    return 1
+  fi
+
+  local pat="$1"
+  local dir="$2"
+
+  if [ -z "$pat" ] || [ ! -d "$dir" ]; then
+    _rgn_usage
+    return 1
+  fi
+
+  local target
+  target="$(rg "$pat" -l "$dir" | sort | fzf --preview "rg -n --color=always '$pat' {}")"
+  [ -n "$target" ] && nvim -c "let @/ = '${pat//\'/\'\'}'" -c "silent! normal! n" "$target"
+}
+
 # useful when terminal tools expose --help content that can be fzf'd over
 function helpf() {
   if (($# == 0)); then
@@ -136,7 +159,7 @@ function psg() {
 
 function toggle_theme() {
   # [[ -o interactive ]] || return
-  local theme_file="$HOME/.colorscheme"
+  local theme_file="$HOME/.local/state/theme/mode"
   local current mode
   mkdir -p "$(dirname "$theme_file")"
 
@@ -594,7 +617,7 @@ function current_theme_ghostty() {
 #   rg '^\s*config\.color_scheme' ~/.wezterm.lua | rg -q 'light_themes' && echo light || echo dark
 # )"
 
-# export BAT_THEME=$(rg -q 'light' ~/.colorscheme 2>/dev/null && echo "light" || echo "dark")
+# export BAT_THEME=$(rg -q 'light' ~/.local/state/theme/mode" 2>/dev/null && echo "light" || echo "dark")
 # export BAT_THEME="$(detect_bg_universal)"
 # export BAT_THEME="$(detect_bg_ghostty)"
 

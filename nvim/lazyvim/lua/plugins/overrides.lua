@@ -9,7 +9,7 @@ local function disable_default_plugins(...)
   end, { ... })
 end
 
-local theme_file = os.getenv("HOME") .. "/.colorscheme"
+local theme_file = os.getenv("HOME") .. "/.local/state/theme/mode"
 
 local function is_dark()
   local handle = io.open(theme_file, "r")
@@ -30,11 +30,14 @@ local function get_colorscheme()
 end
 
 if not _G._colorscheme_watcher then
-  local w = vim.uv.new_fs_poll()
+  local w = vim.uv.new_fs_event() -- event based, i dont know why i didnt do this earlier ...
+  -- local w = vim.uv.new_fs_poll()
+
   if not w then
     return
   end
-  w:start(theme_file, 100, function(err, _, _)
+  w:start(theme_file, {}, function(err, _, _)
+    -- w:start(theme_file, 100, function(err, _, _)
     if err then
       return
     end

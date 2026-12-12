@@ -29,10 +29,11 @@ local function handle_file(filepath)
 end
 
 -- local home_dir = wezterm.home_dir --or os.getenv("HOME")
--- local theme_file = home_dir .. "/.colorscheme"
+-- local theme_file = home_dir .. "/.local/state/theme/mode""
 -- wezterm.add_to_config_reload_watch_list(theme_file) --note: this reloads the entire config so its slow
 
-local read_theme_file, write_theme_file = handle_file(wezterm.home_dir .. "/.colorscheme")
+-- local read_theme_file, write_theme_file = handle_file(wezterm.home_dir .. "/.colorscheme")
+local read_theme_file, write_theme_file = handle_file(wezterm.home_dir .. "/.local/state/theme/mode")
 
 local light_themes = { "One Light (Gogh)", "Tokyo Night Day" }
 local dark_themes = { "AdventureTime", "Catppuccin Mocha", "Tokyo Night Storm (Gogh)", "rose-pine-moon" }
@@ -151,7 +152,7 @@ config.window_padding = {
 	right = 0,
 }
 
-----NOTE: instead of wezterm writing to ~/.colorscheme, now uptop it reads from it and its toggled outside using toggle_theme
+----NOTE: instead of wezterm writing to ~/.local/state/theme/mode", now uptop it reads from it and its toggled outside using toggle_theme
 -- Helper function to get file modification time since 'wezterm.stat' doesnt exist in wezterm's Lua API
 -- local function get_mtime(filepath)
 -- 	local handle = io.popen("/usr/bin/stat -f %m " .. filepath)
@@ -168,7 +169,7 @@ config.window_padding = {
 -- end
 --
 -- local wezterm_config = os.getenv("HOME") .. "/.dotfiles/wezterm/config.lua"
--- local colorscheme_file = os.getenv("HOME") .. "/.colorscheme" -- alternate: wezterm.home_dir.. "/.colorscheme"
+-- local colorscheme_file = os.getenv("HOME") .. "/.local/state/theme/mode"" -- alternate: wezterm.home_dir.. "/.local/state/theme/mode""
 --
 -- local wezterm_mtime = get_mtime(wezterm_config)
 -- local cache_mtime = get_mtime(colorscheme_file)
