@@ -1,101 +1,54 @@
 #!/usr/bin/env bash
 
-PHONON_PORT="${PHONON_PORT:-8010}"
-PHONON_URL="http://127.0.0.1:${PHONON_PORT}"
-PHONON_LOG="/tmp/phonon-server.log"
-PHONON_RECORD_PID_FILE="/tmp/phonon-record.pid"
-PHONON_MIC_NAME="${PHONON_MIC_NAME:-MacBook Air Microphone}"
-PHONON_EAR_NAME="${PHONON_EAR_NAME:-BlackHole 16ch}"
-PHONON_MODEL="${PHONON_MODEL:-phonon-2.5-en}"
+DICTATE_MODEL="${DICTATE_MODEL:-phonon-2.5-en}"
+DICTATE_PORT="${DICTATE_PORT:-8010}"
+DICTATE_URL="http://127.0.0.1:${DICTATE_PORT}"
+DICTATE_LOG="/tmp/dictate-server.log"
+DICTATE_RECORD_PID_FILE="/tmp/dictate-record.pid"
+DICTATE_MIC_NAME="${DICTATE_MIC_NAME:-MacBook Air Microphone}"
+DICTATE_EAR_NAME="${DICTATE_EAR_NAME:-BlackHole 16ch}"
+DICTATE_DEBUG=false #e.g., when i dont want current (tmp) recording to be deleted
 
-#very useful when i dont want tmp files to be deleted, for instance
-# passing via flag is preferred to not mutate state externally
-PHONON_DEBUG=false
-
-# if [[ "${1:-}" == "--debug" ]]; then
-#   PHONON_DEBUG=true
-#   shift
-# fi
-#
-
-# currently cleans up old wav files from previous debug sessions
-_phonon_clean() {
-  local file
-  local count=0
-
-  for file in /tmp/phonon-*.wav; do
-    [[ -f "$file" ]] || continue
-    rm "$file"
-    ((count++))
-  done
-
-  echo "Removed $count temporary recording(s)."
-}
-
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-  --debug)
-    PHONON_DEBUG=true
-    shift
-    ;;
-  --clean)
-    _phonon_clean
-    exit $?
-    ;;
-  --)
-    shift
-    break
-    ;;
-  -*)
-    echo "Unknown option: $1" >&2
-    exit 1
-    ;;
-  *)
-    break
-    ;;
-  esac
-done
-
-phonon_stop() {
-  if [[ ! -f "$PHONON_RECORD_PID_FILE" ]]; then
+#Main functions
+dictate_stop() {
+  if [[ ! -f "$DICTATE_RECORD_PID_FILE" ]]; then
     echo "No recording in progress."
     return 1
   fi
 
   local pid
-  pid=$(<"$PHONON_RECORD_PID_FILE")
+  pid=$(<"$DICTATE_RECORD_PID_FILE")
 
   if kill -0 "$pid" 2>/dev/null; then
     kill -INT "$pid"
     echo "Stopping recording..."
   else
     echo "Recording process not found."
-    rm -f "$PHONON_RECORD_PID_FILE"
+    rm -f "$DICTATE_RECORD_PID_FILE"
     return 1
   fi
 }
 
-phonon_server_pid() {
-  lsof -nP -t -iTCP:"$PHONON_PORT" -sTCP:LISTEN 2>/dev/null | head -1
+dictate_server_pid() {
+  lsof -nP -t -iTCP:"$DICTATE_PORT" -sTCP:LISTEN 2>/dev/null | head -1
 }
 
-##kills persistent server
-phonon_server_stop() {
+dictate_server_stop() {
+  ##kills persistent server
 
-  # recently added since existing server should also stop transcription
-  phonon_stop
+  dictate_stop #added since existing server should also stop transcription
 
   local pid cmd
-  pid=$(phonon_server_pid)
+  pid=$(dictate_server_pid)
   if [[ -z $pid ]]; then
-    echo "Nothing is listening on port $PHONON_PORT."
+    echo "Nothing is listening on port $DICTATE_PORT."
     return 1
   fi
 
   # don't kill an unrelated program that happens to own the port
   cmd=$(ps -p "$pid" -o command= 2>/dev/null)
   if [[ $cmd != *fermion* ]]; then
-    echo "Port $PHONON_PORT is held by something else (PID $pid): $cmd" >&2
+    echo "Port $DICTATE_PORT is held by something else (PID $pid): $cmd" >&2
     return 1
   fi
 
@@ -103,17 +56,17 @@ phonon_server_stop() {
   echo "Stopped Phonon (PID $pid)."
 }
 
-phonon_record() {
+dictate_record() {
   local source="${1:-mic}" input
   local filter=() chan=()
 
   case "$source" in
   mic)
-    input=":$PHONON_MIC_NAME"
+    input=":$DICTATE_MIC_NAME"
     chan=(-ac 1)
     ;;
   earbuds)
-    input=":$PHONON_EAR_NAME"
+    input=":$DICTATE_EAR_NAME"
     # BlackHole has 16 channels: mix the stereo pair down to mono explicitly.
     # (-ac 1 can't downmix a 16-channel device.)
     filter=(-af "pan=mono|c0=0.5*c0+0.5*c1")
@@ -124,15 +77,15 @@ phonon_record() {
     ;;
   esac
 
-  phonon_server_start >&2 || return 1
+  dictate_server_start >&2 || return 1
 
-  if [[ -f "$PHONON_RECORD_PID_FILE" ]] && kill -0 "$(<"$PHONON_RECORD_PID_FILE")" 2>/dev/null; then
+  if [[ -f "$DICTATE_RECORD_PID_FILE" ]] && kill -0 "$(<"$DICTATE_RECORD_PID_FILE")" 2>/dev/null; then
     echo "A recording is already in progress." >&2
     return 1
   fi
 
   local audio
-  audio=$(mktemp /tmp/phonon-XXXXXX.wav) || return 1
+  audio=$(mktemp /tmp/dictate-XXXXXX.wav) || return 1
 
   ffmpeg -nostdin -y -hide_banner -loglevel error \
     -f avfoundation -i "$input" \
@@ -140,7 +93,7 @@ phonon_record() {
     -ar 16000 -c:a pcm_s16le \
     "$audio" &
   local pid=$!
-  echo "$pid" >"$PHONON_RECORD_PID_FILE"
+  echo "$pid" >"$DICTATE_RECORD_PID_FILE"
 
   # Ctrl-C: the tty already delivered SIGINT to ffmpeg, so bash must NOT
   # forward it again. A no-op handler just keeps bash from dying.
@@ -155,7 +108,7 @@ phonon_record() {
   done
 
   trap - INT TERM
-  rm -f "$PHONON_RECORD_PID_FILE"
+  rm -f "$DICTATE_RECORD_PID_FILE"
 
   if [[ ! -s "$audio" ]]; then
     echo "No recording produced." >&2
@@ -163,10 +116,10 @@ phonon_record() {
     return 1
   fi
 
-  phonon_transcribe "$audio"
+  dictate_transcribe "$audio"
   local status=$?
 
-  if [[ "$PHONON_DEBUG" == true ]]; then
+  if [[ "$DICTATE_DEBUG" == true ]]; then
     echo "Debug mode: preserving recording at $audio" >&2
   elif [[ -f "$audio" ]]; then
     rm "$audio"
@@ -175,70 +128,81 @@ phonon_record() {
   return "$status"
 }
 
-phonon_server_start() {
+dictate_server_start() {
+
   # Reuse an existing healthy server.
-  if curl -fsS --max-time 2 \
-    "$PHONON_URL/v1/models" >/dev/null 2>&1; then
+  if curl -fsS --max-time 2 "$DICTATE_URL/v1/models" >/dev/null 2>&1; then
     echo "Phonon is already running."
     return 0
   fi
 
   # Don't start another process if the port is occupied.
-  if lsof -nP -iTCP:$PHONON_PORT -sTCP:LISTEN >/dev/null 2>&1; then
-    echo "Port $PHONON_PORT is occupied, but Phonon isn't responding."
-    echo "Inspect with: lsof -nP -iTCP:$PHONON_PORT -sTCP:LISTEN"
+  if lsof -nP -iTCP:$DICTATE_PORT -sTCP:LISTEN >/dev/null 2>&1; then
+    echo "Port $DICTATE_PORT is occupied, but Phonon isn't responding."
+    echo "Inspect with: lsof -nP -iTCP:$DICTATE_PORT -sTCP:LISTEN"
     return 1
   fi
 
   echo "Starting Phonon..."
 
-  fermion serve "$PHONON_MODEL" --port "$PHONON_PORT" >"$PHONON_LOG" 2>&1 &
+  fermion serve "$DICTATE_MODEL" --port "$DICTATE_PORT" >"$DICTATE_LOG" 2>&1 &
 
   local server_pid=$!
 
   for i in {1..60}; do
-    if curl -fsS --max-time 1 \
-      "$PHONON_URL/v1/models" >/dev/null 2>&1; then
-      echo "Phonon ready on port $PHONON_PORT (PID $server_pid)."
+    if curl -fsS --max-time 1 "$DICTATE_URL/v1/models" >/dev/null 2>&1; then
+      echo "Phonon ready on port $DICTATE_PORT (PID $server_pid)."
       return 0
     fi
     sleep 1
   done
 
-  echo "Phonon failed to start. Check $PHONON_LOG"
+  echo "Phonon failed to start. Check $DICTATE_LOG"
   return 1
 }
 
-phonon_status() {
+dictate_status() {
   local pid
-  pid=$(phonon_server_pid)
+  pid=$(dictate_server_pid)
 
   if curl -fsS --max-time 2 \
-    "$PHONON_URL/v1/models" >/dev/null 2>&1; then
-    echo "Phonon is running on port $PHONON_PORT (PID ${pid:-unknown})"
+    "$DICTATE_URL/v1/models" >/dev/null 2>&1; then
+    echo "Phonon is running on port $DICTATE_PORT (PID ${pid:-unknown})"
   else
     echo "Phonon is not responding."
   fi
 }
 
-phonon_transcribe() {
+dictate_transcribe() {
   local audio="$1"
 
   echo
   echo "Transcribing..."
 
-  curl --fail-with-body -sS \
-    "$PHONON_URL/v1/audio/transcriptions" \
-    -F "file=@$audio" \
-    -F response_format=text
+  curl --fail-with-body -sS "$DICTATE_URL/v1/audio/transcriptions" -F "file=@$audio" -F response_format=text
 }
 
-phonon_toggle() {
-  if [[ -f "$PHONON_RECORD_PID_FILE" ]] && kill -0 "$(<"$PHONON_RECORD_PID_FILE")" 2>/dev/null; then
-    phonon_stop
+dictate_toggle() {
+  if [[ -f "$DICTATE_RECORD_PID_FILE" ]] && kill -0 "$(<"$DICTATE_RECORD_PID_FILE")" 2>/dev/null; then
+    dictate_stop
   else
-    phonon_record "${1:-mic}"
+    dictate_record "${1:-mic}"
   fi
+}
+
+_dictate_clean() {
+  # currently cleans up old wav files from previous debug sessions
+
+  local file
+  local count=0
+
+  for file in /tmp/dictate-*.wav; do
+    [[ -f "$file" ]] || continue
+    rm "$file"
+    ((count++))
+  done
+
+  echo "Removed $count temporary recording(s) of type /tmp/dictate-*.wav"
 }
 
 usage() {
@@ -262,39 +226,69 @@ die_usage() {
   exit 2
 }
 
-case "${1:-record}" in
-record | mic) phonon_record mic ;;
-earbuds) phonon_record earbuds ;;
-transcribe)
-  audio="${2:-}"
+main() {
+  #Argument parsing
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+    --debug)
+      DICTATE_DEBUG=true
+      shift
+      ;;
+    --clean)
+      _dictate_clean
+      exit $?
+      ;;
+    --)
+      shift
+      break
+      ;;
+    -*)
+      echo "Unknown option: $1" >&2
+      exit 1
+      ;;
+    *)
+      break
+      ;;
+    esac
+  done
 
-  if [[ -z "$audio" ]]; then
-    audio=$(ls -t /tmp/phonon-*.wav 2>/dev/null | head -1)
-  fi
+  #Command dispatch
+  case "${1:-record}" in
+  record | mic) dictate_record mic ;;
+  earbuds) dictate_record earbuds ;;
+  transcribe)
+    audio="${2:-}"
 
-  if [[ -z "$audio" || ! -f "$audio" ]]; then
-    echo "No recording found to transcribe." >&2
-    exit 1
-  fi
+    if [[ -z "$audio" ]]; then
+      audio=$(ls -t /tmp/dictate-*.wav 2>/dev/null | head -1)
+    fi
 
-  phonon_transcribe "$audio"
-  ;;
-stop) phonon_stop ;;
-toggle) phonon_toggle "${2:-mic}" ;;
-server)
-  case "${2:-}" in
-  start) phonon_server_start ;;
-  stop) phonon_server_stop ;;
-  restart)
-    phonon_server_stop
-    sleep 1
-    phonon_server_start
+    if [[ -z "$audio" || ! -f "$audio" ]]; then
+      echo "No recording found to transcribe." >&2
+      exit 1
+    fi
+
+    dictate_transcribe "$audio"
     ;;
-  status) phonon_status ;;
-  "") die_usage "server: missing subcommand" ;;
-  *) die_usage "server: unknown subcommand '$2'" ;;
+  stop) dictate_stop ;;
+  toggle) dictate_toggle "${2:-mic}" ;;
+  server)
+    case "${2:-}" in
+    start) dictate_server_start ;;
+    stop) dictate_server_stop ;;
+    restart)
+      dictate_server_stop
+      sleep 1
+      dictate_server_start
+      ;;
+    status) dictate_status ;;
+    "") die_usage "server: missing subcommand" ;;
+    *) die_usage "server: unknown subcommand '$2'" ;;
+    esac
+    ;;
+  -h | --help | help) usage ;;
+  *) die_usage "unknown command '$1'" ;;
   esac
-  ;;
--h | --help | help) usage ;;
-*) die_usage "unknown command '$1'" ;;
-esac
+}
+
+main "$@"
