@@ -1,5 +1,12 @@
 #!/usr/bin/env bash
 
+function git_difft() {
+  local repo="${1:-$HOME/.dotfiles}"
+  echo "Comparing Git repository: $repo"
+
+  git -C "$repo" -c diff.external=difft diff HEAD~1 HEAD
+}
+
 function rgn() {
   _rgn_usage() {
     print -u2 "usage: rgn <pattern> <dir>"

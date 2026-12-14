@@ -226,6 +226,45 @@ die_usage() {
   exit 2
 }
 
+COMMANDS=(
+  "record|Start recording (starts the server if needed)|dictate_record mic"
+  "earbuds|Record from the earbuds loopback device|dictate_record earbuds"
+  "transcribe|Transcribe a file (default: newest recording)|cmd_transcribe"
+  "stop|Finish recording and transcribe|dictate_stop"
+  "toggle|Start if idle, stop if recording|dictate_toggle"
+  "kill|Stop the server|dictate_server_stop"
+)
+SERVER_COMMANDS=(
+  "start|Start the transcription server|dictate_server_start"
+  "stop|Stop the server|dictate_server_stop"
+  "restart|Stop, then start the server|cmd_server_restart"
+  "status|Show server status|dictate_status"
+)
+
+# turns "name|description|handler" rows into [{name, description}, ...]
+_rows_json() {
+  printf '%s\n' "$@" | jq -Rn '[inputs | split("|") | {name: .[0], description: .[1]}]'
+}
+
+carapace_spec() {
+  jq -n \
+    --argjson cmds "$(_rows_json "${COMMANDS[@]}")" \
+    --argjson subs "$(_rows_json "${SERVER_COMMANDS[@]}")" '
+    {
+      name: "dictate",
+      description: "Audio recording and transcription utility",
+      flags: {
+        "--debug": "Keep the recording instead of deleting it",
+        "--clean": "Remove leftover temporary recordings"
+      },
+      commands: ($cmds + [{
+        name: "server",
+        description: "Manage the transcription server",
+        commands: $subs
+      }])
+    }'
+}
+
 main() {
   #Argument parsing
   while [[ $# -gt 0 ]]; do
@@ -272,6 +311,7 @@ main() {
     ;;
   stop) dictate_stop ;;
   toggle) dictate_toggle "${2:-mic}" ;;
+  kill) dictate_server_stop ;;
   server)
     case "${2:-}" in
     start) dictate_server_start ;;
@@ -286,6 +326,7 @@ main() {
     *) die_usage "server: unknown subcommand '$2'" ;;
     esac
     ;;
+  carapace_spec) carapace_spec ;;
   -h | --help | help) usage ;;
   *) die_usage "unknown command '$1'" ;;
   esac

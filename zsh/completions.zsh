@@ -23,13 +23,24 @@ fi
 
 
 #used in compdef below
- abbr-user-prefix() {
-    command -v abbr >/dev/null 2>&1 || return 1 
-    #note: since calling compdef on this custom fn directly i need to guard it properly
+#  abbr-user-prefix-old() {
+#     command -v abbr >/dev/null 2>&1 || return 1 
+#     #note: since calling compdef on this custom fn directly i need to guard it properly
+#
+#     local cur=$PREFIX
+#     local -a keys
+#
+#     keys=(${(f)"$(abbr list | cut -d'=' -f1 | tr -d '"')"})
+#
+#     compadd -S '' -- ${(M)keys:#$cur*}
+# }
+
+abbr-user-prefix() {
+    (( CURRENT == 1 )) || return 1
+    command -v abbr >/dev/null 2>&1 || return 1
 
     local cur=$PREFIX
     local -a keys
-
     keys=(${(f)"$(abbr list | cut -d'=' -f1 | tr -d '"')"})
 
     compadd -S '' -- ${(M)keys:#$cur*}
