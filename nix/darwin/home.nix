@@ -102,6 +102,7 @@ in
       ".zsh_plugins.txt".source = dotfiles "/zsh/zsh_plugins.txt";
       ".zshrc".source = dotfiles "/zsh/zshrc";
       ".zshenv".source = dotfiles "/zsh/zshenv";
+      "dev/dictate/streaming/test_ws.py".source = dotfiles "bin/streaming/test_ws.py";
 
       "/Library/Application Support/com.mitchellh.ghostty/config".source = dotfiles "/ghostty/config";
       # ".doom.d/init.el".source = dotfiles "/doom/init.el";
@@ -206,6 +207,7 @@ in
         ))
         pkgs.tree-sitter
         pkgs.uv
+        pkgs.ruff
 
       ];
 

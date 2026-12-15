@@ -9,6 +9,13 @@ DICTATE_MIC_NAME="${DICTATE_MIC_NAME:-MacBook Air Microphone}"
 DICTATE_EAR_NAME="${DICTATE_EAR_NAME:-BlackHole 16ch}"
 DICTATE_DEBUG=false #e.g., when i dont want current (tmp) recording to be deleted
 
+dictate_stream() {
+  dictate_server_start >&2 || return 1
+
+  uv run --project "$HOME/dev/dictate/streaming" \
+    python "$HOME/dev/dictate/streaming/test_ws.py"
+}
+
 #Main functions
 dictate_stop() {
   if [[ ! -f "$DICTATE_RECORD_PID_FILE" ]]; then
@@ -293,6 +300,7 @@ main() {
 
   #Command dispatch
   case "${1:-record}" in
+  stream) dictate_stream ;;
   record | mic) dictate_record mic ;;
   earbuds) dictate_record earbuds ;;
   transcribe)

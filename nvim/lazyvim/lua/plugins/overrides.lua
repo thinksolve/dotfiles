@@ -100,6 +100,7 @@ return {
         sh = { "shfmt" },
         html = { "prettier" },
         css = { "prettier" },
+        python = { "ruff_organize_imports", "ruff_format" },
       },
     },
   },
