@@ -1,7 +1,9 @@
 # ═══════════════════════ NIX-MANAGED-BLOCK-START  ═══════════════════════
-export PKGS_ANTIDOTE=/nix/store/p4jhfv21xyb0k9pq94pfd39x91v2ccks-antidote-2.3.0
-export PKGS_NVIM=/nix/store/hyp90l41gvr4nkqaz842zzz6sd3w1ixx-neovim-0.12.5
+export PKGS_ANTIDOTE=/nix/store/v83rzh3hqri2n3k4hjss5ljy0m9ik3iv-antidote-2.4.0
+export PKGS_NVIM=/nix/store/4cwfwicswfxhvx6734iby92ixwyla4zy-neovim-0.13.0
 # ═══════════════════════ NIX-MANAGED-BLOCK-END  ═══════════════════════
+
+
 
 
 # Locale

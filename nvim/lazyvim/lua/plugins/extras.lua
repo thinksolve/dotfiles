@@ -28,10 +28,10 @@ return {
     version = "^4.0.0",
     event = { "BufNewFile", "BufRead" }, --'VeryLazy',
   },
-  {
-    "mg979/vim-visual-multi",
-    event = { "BufReadPre", "BufNewFile" },
-  },
+  -- {
+  --   "mg979/vim-visual-multi",
+  --   event = { "BufReadPre", "BufNewFile" },
+  -- },
   { -- convenience ENTER key plugin
     "smoka7/hop.nvim",
     config = function()

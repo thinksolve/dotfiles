@@ -38,3 +38,13 @@ vim.keymap.set("n", "<A-down>", "4j", { silent = true })
 vim.keymap.set("n", "<A-up>", "4k", { silent = true })
 vim.keymap.set("n", "<A-j>", "4j", { silent = true })
 vim.keymap.set("n", "<A-k>", "4k", { silent = true })
+
+-- ctrl+l conflicts with multicursor in nvim 0.13
+vim.keymap.del("n", "<C-l>")
+vim.keymap.set("n", "<C-l>", function()
+  local mc_ns = vim.api.nvim_create_namespace("nvim.multicursor")
+  vim.api.nvim_buf_clear_namespace(0, mc_ns, 0, -1)
+  vim.cmd("nohlsearch")
+  vim.cmd("diffupdate")
+  vim.cmd("redraw")
+end, { desc = "Clear multicursors" })

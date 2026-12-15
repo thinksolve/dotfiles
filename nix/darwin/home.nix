@@ -6,6 +6,19 @@
   lib,
   ...
 }:
+let
+  neovim-013 = pkgs.neovim-unwrapped.overrideAttrs (old: rec {
+    version = "0.13.0";
+    doCheck = false;
+    src = pkgs.fetchFromGitHub {
+      owner = "neovim";
+      repo = "neovim";
+      tag = "v${version}";
+      hash = "sha256-eV7Ur/mQdD7X5rk3MNDKn+If/b/e72tuX1P+AM25z6I=";
+    };
+  });
+  nvim = pkgs.wrapNeovim neovim-013 { };
+in
 {
   home.username = "brightowl";
   home.homeDirectory = "/Users/brightowl";
@@ -169,7 +182,8 @@
         # pkgs.lua54Packages.luasocket
         pkgs.htmlq
         # pkgs.math-preview # instead of 'npm install -g git+https://gitlab.com/matsievskiysv/math-preview' and change npm prefix .. due to nix immutability
-        pkgs.neovim
+        # pkgs.neovim
+        nvim
         pkgs.nixfmt
         pkgs.nodejs_22 # when trying to open tl files in nvim its complaining i dont have node
         # pkgs.pnpm
@@ -190,6 +204,7 @@
             fasttext
           ]
         ))
+        pkgs.tree-sitter
         pkgs.uv
 
       ];
@@ -235,7 +250,7 @@
       nixBlock = ''
         ${startMarker}
         export PKGS_ANTIDOTE=${pkgs.antidote}
-        export PKGS_NVIM=${pkgs.neovim}
+        export PKGS_NVIM=${nvim}
         ${endMarker}
       '';
     in
