@@ -235,6 +235,7 @@ die_usage() {
 
 COMMANDS=(
   "record|Start recording (starts the server if needed)|dictate_record mic"
+  "stream|Stream transcription (starts the server if needed)|dictate_stream"
   "earbuds|Record from the earbuds loopback device|dictate_record earbuds"
   "transcribe|Transcribe a file (default: newest recording)|cmd_transcribe"
   "stop|Finish recording and transcribe|dictate_stop"

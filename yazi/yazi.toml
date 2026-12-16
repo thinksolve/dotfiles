@@ -9,26 +9,30 @@ wrap = "yes"
 [opener]
 edit = [
   # { run = 'nvim "$@"', block = true } ## old syntax using $@
-  { run = 'recent %s', block = true, desc = "open with recent" },
-  { run = 'nvim %s', block = true, desc = "open with Neovim" }
+  { run = "recent %s", block = true, desc = "open with recent" },
+  { run = "nvim %s", block = true, desc = "open with Neovim" },
 ]
 
 # currently needed since some text files like '.lua' defualt to emacs for some reason
 
+recent = [
+  { run = "recent %s", block = true, desc = "Open with Recent" },
+]
+
 video = [
   { run = 'open -a IINA.app "$1"', desc = "Open with IINA" },
   { run = 'open -a VLC.app "$1"', desc = "Open with VLC" },
-  { run = 'open -a "QuickTime Player" "$1"', desc = "Open with QuickTime Player" }
+  { run = 'open -a "QuickTime Player" "$1"', desc = "Open with QuickTime Player" },
 ]
 markdown_viewer = [
   { run = 'open -a "Zettlr" "$1"', desc = "Open with Zettlr" },
   # { run = 'open -a "MarkText" "$1"', desc = "Open with MarkText" },
 ]
 
-
 [open]
 prepend_rules = [
-  { mime = "video/*", use = [ "open", "video" ] },
-  { url = "*.md", use = [ "open", "edit", "markdown_viewer" ] },
- 
+  { mime = "image/*", use = ["recent", "open"] },
+  { mime = "video/*", use = ["recent", "open", "video"] },
+  { url = "*.md", use = ["recent", "open", "edit", "markdown_viewer"] },
+  { mime = "application/pdf", use = ["recent", "open"] },
 ]
