@@ -5,9 +5,48 @@ DICTATE_PORT="${DICTATE_PORT:-8010}"
 DICTATE_URL="http://127.0.0.1:${DICTATE_PORT}"
 DICTATE_LOG="/tmp/dictate-server.log"
 DICTATE_RECORD_PID_FILE="/tmp/dictate-record.pid"
+DICTATE_RECORD_PATH_FILE=/tmp/dictate-record.path
 DICTATE_MIC_NAME="${DICTATE_MIC_NAME:-MacBook Air Microphone}"
 DICTATE_EAR_NAME="${DICTATE_EAR_NAME:-BlackHole 16ch}"
-DICTATE_DEBUG=false #e.g., when i dont want current (tmp) recording to be deleted
+DICTATE_DEBUG=false
+
+pcm_to_wav() {
+  local pcm="$1" wav
+  wav=$(mktemp /tmp/dictate-XXXXXX.wav) || return 1
+  ffmpeg -nostdin -y -hide_banner -loglevel error -f s16le -ar 16000 -ac 1 -i "$pcm" "$wav" || {
+    rm -f "$wav"
+    return 1
+  }
+  echo "$wav"
+}
+
+# $((n)) strips macOS's leading spaces
+fsize() {
+  local n
+  n=$(wc -c <"$1")
+  echo $((n))
+}
+
+dictate_peek() {
+  local secs="${1:-30}" file size start snap
+  [[ -f "$DICTATE_RECORD_PATH_FILE" ]] || {
+    echo "Not recording." >&2
+    return 1
+  }
+  file=$(<"$DICTATE_RECORD_PATH_FILE")
+  size=$(fsize "$file")
+  start=$((size - secs * 32000))               # 32,000 bytes per second of 16 kHz mono s16
+  ((start < 44)) && start=44                   # skip the 44-byte header
+  (((start - 44) % 2)) && start=$((start + 1)) # stay aligned to 16-bit samples
+  snap=$(mktemp /tmp/dictate-peek-XXXXXX.wav) || return 1
+
+  tail -c +$((start + 1)) "$file" |
+    ffmpeg -nostdin -y -hide_banner -loglevel error \
+      -f s16le -ar 16000 -ac 1 -i - "$snap" &&
+    curl --fail-with-body -sS "$DICTATE_URL/v1/audio/transcriptions" \
+      -F "file=@$snap" -F response_format=text
+  rm -f "$snap"
+}
 
 dictate_stream() {
   dictate_server_start >&2 || return 1
@@ -92,13 +131,23 @@ dictate_record() {
   fi
 
   local audio
-  audio=$(mktemp /tmp/dictate-XXXXXX.wav) || return 1
+  audio=$(mktemp /tmp/dictate-XXXXXX.pcm) || return 1
+  echo "$audio" >"$DICTATE_RECORD_PATH_FILE"
 
-  ffmpeg -nostdin -y -hide_banner -loglevel error \
-    -f avfoundation -i "$input" \
-    "${filter[@]}" "${chan[@]}" \
-    -ar 16000 -c:a pcm_s16le \
-    "$audio" &
+  # more robust than multiline ffmpeg
+  local ffmpeg_args=(
+    -nostdin -y -hide_banner -loglevel error
+    -f avfoundation -i "$input"
+    "${filter[@]}"
+    "${chan[@]}"
+    -ar 16000 -c:a pcm_s16le
+    -f s16le         # raw s16le = pure append-only byte stream (no WAV header)
+    -flush_packets 1 # -flush_packets 1 = flush more promptly for live peeks
+    "$audio"
+  )
+
+  ffmpeg "${ffmpeg_args[@]}" &
+
   local pid=$!
   echo "$pid" >"$DICTATE_RECORD_PID_FILE"
 
@@ -115,21 +164,27 @@ dictate_record() {
   done
 
   trap - INT TERM
-  rm -f "$DICTATE_RECORD_PID_FILE"
+  rm -f "$DICTATE_RECORD_PID_FILE" "$DICTATE_RECORD_PATH_FILE"
 
-  if [[ ! -s "$audio" ]]; then
-    echo "No recording produced." >&2
-    rm -f "$audio"
+  # [[ -s $audio ]] || { echo "No recording produced." >&2  rm -f "$audio"  return 1 }
+  # dictate_transcribe "$audio"
+
+  local wav
+  if ! wav=$(pcm_to_wav "$audio") || [[ ! -s $wav ]]; then
+    echo "No usable recording produced." >&2
+    rm -f "$audio" "$wav"
     return 1
   fi
 
-  dictate_transcribe "$audio"
+  dictate_transcribe "$wav"
   local status=$?
 
   if [[ "$DICTATE_DEBUG" == true ]]; then
-    echo "Debug mode: preserving recording at $audio" >&2
+    # echo "Debug mode: preserving recording at $audio" >&2
+    echo "Debug mode: preserving $audio and $wav" >&2
   elif [[ -f "$audio" ]]; then
-    rm "$audio"
+    # rm "$audio"
+    rm -f "$audio" "$wav"
   fi
 
   return "$status"
@@ -321,6 +376,7 @@ main() {
   stop) dictate_stop ;;
   toggle) dictate_toggle "${2:-mic}" ;;
   kill) dictate_server_stop ;;
+  peek) dictate_peek ;;
   server)
     case "${2:-}" in
     start) dictate_server_start ;;
