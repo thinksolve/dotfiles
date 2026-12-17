@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+
+screencapture -i -c -x
+sleep 0.2
+
+if ! pngpaste - >/dev/null 2>&1; then
+  echo "Error: No image data found on the clipboard" >&2
+  exit 1
+fi
+
+pngpaste - 2>/dev/null |
+  tesseract stdin stdout --psm 3 2>/dev/null |
+  tr -d '\n' |
+  pbcopy

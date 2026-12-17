@@ -19,7 +19,7 @@
 
   };
 
-  outputs = 
+  outputs =
     inputs@{
       self,
       home-manager,
@@ -113,8 +113,8 @@
             ];
 
             brews = [
-              "s-search"
-              "mas"
+              # "s-search"
+              # "mas"
               {
                 name = "emacs-plus@30";
                 args = [

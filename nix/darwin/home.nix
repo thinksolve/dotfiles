@@ -112,13 +112,13 @@ in
     }
 
     // (outOfStoreLinks ".local/" "${dotfiles_dir}/" [
-      "bin/recent"
-      # "bin/phonon-server"
-      "bin/dictate"
-      "bin/yt-txt"
       "bin/bat"
+      "bin/dictate"
       "bin/fzf" # added a default binding for refresh, which currently wezterm targets during theme toggle
       "bin/fzf-preview" # useful default --preview string for the wrapped fzf
+      "bin/get-ocr"
+      "bin/recent"
+      "bin/yt-txt"
     ])
     // (outOfStoreLinks ".config/" "${dotfiles_dir}/" [
       "doom"

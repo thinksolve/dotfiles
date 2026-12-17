@@ -1,0 +1,22 @@
+{
+  "snippets": [
+    {
+      "name": "Email signature",
+      "category": "Personal",
+      "keywords": ["email", "signature"],
+      "content": "Best regards,\nYour Name"
+    },
+    {
+      "name": "GitHub issue",
+      "category": "Development",
+      "keywords": ["github", "issue", "bug"],
+      "content": "## Description\n\n## Expected behavior\n\n## Actual behavior"
+    },
+    {
+      "name": "Meeting follow-up",
+      "category": "Work",
+      "keywords": ["meeting", "followup"],
+      "content": "Thanks for taking the time to meet. I'll follow up with the next steps shortly."
+    }
+  ]
+}

@@ -1,5 +1,15 @@
 hs.alert.show("hs init.lua loaded")
 
+-- WIP
+local snippets = require("snippets")
+hs.hotkey.bind({ "ctrl", "option" }, "s", snippets.show)
+
+-- local HOME = os.getenv("HOME")
+
+local USER_PATH = hs.execute("printenv PATH", true)
+assert(USER_PATH and USER_PATH ~= "", "Failed to capture user PATH")
+USER_PATH = USER_PATH:gsub("%s+$", "")
+
 -- default terminal across hotkey binds below
 local TERM = {
 	wezterm = "com.github.wez.wezterm",
@@ -79,20 +89,18 @@ end)
 
 hs.hotkey.bind(goto_app_mod, "t", function()
 	window_management.toggle_app_bundle_id(DEFAULT_TERM_ID)
-	-- window_management.toggle_app(terminal_app)
 end)
 
 hs.hotkey.bind(goto_app_mod, "s", function()
 	-- window_management.toggle_app("Spotify")
 
-	--NOTE: using bundle id is less buggy for PWAs
 	local spotify_bundle_id = "com.brave.Browser.app.pjibgclleladliembfgfagdaldikeohf"
 	window_management.toggle_app_bundle_id(spotify_bundle_id)
 end)
 
 hs.hotkey.bind(goto_app_mod, "m", function()
-	-- window_management.goto_app("messages.app")
-	window_management.toggle_open_close_by_bundle_id("com.apple.MobileSMS")
+	window_management.goto_app("messages.app")
+	-- window_management.toggle_open_close_by_bundle_id("com.apple.MobileSMS")
 end)
 
 hs.hotkey.bind(goto_app_mod, "n", function()
@@ -118,24 +126,32 @@ hs.hotkey.bind(goto_app_mod, "a", function()
 	window_management.toggle_open_close_by_bundle_id("com.apple.ActivityMonitor")
 end)
 
--- helper gives feedback when cmd string does not exist
-local function runSilent(cmd)
-	local _, status = hs.execute(cmd, true) -- bro why is the relevant data the SECOND one??
+function runCmd(cmd, opts)
+	opts = opts or {}
+
+	local env = opts.env or "user"
+	local _, status
+
+	if env == "user" then
+		_, status = hs.execute(string.format("PATH=%q %s", USER_PATH, cmd), false)
+	elseif env == "login" then
+		_, status = hs.execute(cmd, true)
+	elseif env == "minimal" then
+		_, status = hs.execute(cmd, false)
+	else
+		error("Unknown execution environment: " .. env)
+	end
+
 	if not status then
-		hs.alert("That command doesnt work boss.", 3)
+		hs.alert("Command failed: " .. cmd, 3)
 	end
 end
 
--- hs.hotkey.bind({ "command", "shift" }, "t", function()
--- 	-- runSilent("toggle_theme")
--- 	-- hs.execute("~/bin/toggle_theme", true)
--- 	runSilent("send_key control option command t")
--- end)
-
 hs.hotkey.bind({ "ctrl", "option" }, "x", function()
-	-- local cmd = "get_ocr"
-	-- hs.execute(string.format("/bin/zsh -i -c 'LC_ALL=en_US.UTF-8 %s'", cmd))
-	runSilent("get_ocr")
+	-- hs.execute(string.format("/bin/zsh -i -c 'LC_ALL=en_US.UTF-8 %s'", 'get_ocr'))
+	-- runCmd(HOME .. "/.dotfiles/bin/get-ocr")
+	runCmd("get-ocr")
+	-- runCmd("get_ocr", { env = "login ""})
 end)
 --
 
@@ -156,7 +172,7 @@ hs.hotkey.bind({ "ctrl", "option" }, "z", function()
 end)
 
 hs.hotkey.bind({ "ctrl", "option" }, "h", function()
-	runSilent("toggle_desktop")
+	runCmd("toggle_desktop", { env = "login" })
 end)
 
 --TEST: tiny, fast, corner alert ---------------------------------------------------
@@ -219,45 +235,46 @@ local cornerAlert = (function()
 end)()
 --TEST: tiny, fast, corner alert ---------------------------------------------------
 
-hs.hotkey.bind({ "cmd", "option" }, "d", function()
-	--note:  async/non-blocking version
-	local emacsclient = "/opt/homebrew/bin/emacsclient"
-	local emacs = "/opt/homebrew/bin/emacs"
-
-	--NOTE: this keybind uses async logic and hence we need to
-	--handle stale references ... thats why we need 'getEmacsApp'
-	local function getEmacsApp()
-		return hs.application.get("org.gnu.Emacs")
-	end
-
-	local function startClient()
-		hs.task
-			.new(emacsclient, function()
-				local _emacsApp = getEmacsApp()
-				if _emacsApp then
-					_emacsApp:activate()
-				end
-			end, { "-c", "-n", "-a", "" })
-			:start()
-	end
-
-	local emacsApp = getEmacsApp()
-
-	-- if emacsApp and #emacsApp:allWindows() > 0 then
-	if emacsApp and #emacsApp:allWindows() > 0 then
-		emacsApp:activate()
-	else
-		local daemon_running = os.execute(emacsclient .. " -e '(server-running-p)' > /dev/null 2>&1")
-		if daemon_running then
-			startClient()
-		else
-			-- hs.alert.show("Doom Emacs starting", 0.7)
-			cornerAlert("Starting Doom Emacs daemon …")
-			--
-			hs.task.new(emacs, startClient, { "--daemon" }):start()
-		end
-	end
-end)
+-- NOTE: keep in case i want in the future
+-- hs.hotkey.bind({ "cmd", "option" }, "d", function()
+-- 	--note:  async/non-blocking version
+-- 	local emacsclient = "/opt/homebrew/bin/emacsclient"
+-- 	local emacs = "/opt/homebrew/bin/emacs"
+--
+-- 	--NOTE: this keybind uses async logic and hence we need to
+-- 	--handle stale references ... thats why we need 'getEmacsApp'
+-- 	local function getEmacsApp()
+-- 		return hs.application.get("org.gnu.Emacs")
+-- 	end
+--
+-- 	local function startClient()
+-- 		hs.task
+-- 			.new(emacsclient, function()
+-- 				local _emacsApp = getEmacsApp()
+-- 				if _emacsApp then
+-- 					_emacsApp:activate()
+-- 				end
+-- 			end, { "-c", "-n", "-a", "" })
+-- 			:start()
+-- 	end
+--
+-- 	local emacsApp = getEmacsApp()
+--
+-- 	-- if emacsApp and #emacsApp:allWindows() > 0 then
+-- 	if emacsApp and #emacsApp:allWindows() > 0 then
+-- 		emacsApp:activate()
+-- 	else
+-- 		local daemon_running = os.execute(emacsclient .. " -e '(server-running-p)' > /dev/null 2>&1")
+-- 		if daemon_running then
+-- 			startClient()
+-- 		else
+-- 			-- hs.alert.show("Doom Emacs starting", 0.7)
+-- 			cornerAlert("Starting Doom Emacs daemon …")
+-- 			--
+-- 			hs.task.new(emacs, startClient, { "--daemon" }):start()
+-- 		end
+-- 	end
+-- end)
 
 -- NOTE: WIP below
 
