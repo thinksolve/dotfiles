@@ -1,10 +1,12 @@
 hs.alert.show("hs init.lua loaded")
+-- local HOME = os.getenv("HOME")
 
 -- WIP
 local snippets = require("snippets")
-hs.hotkey.bind({ "ctrl", "option" }, "s", snippets.show)
+local modsdoubletap = require("mods-doubletap")
 
--- local HOME = os.getenv("HOME")
+-- hs.hotkey.bind({ "ctrl", "option" }, "s", snippets.show)
+cmdDoubleTap = modsdoubletap.bind({ "cmd", "rightcmd" }, 0.35, snippets.show)
 
 local USER_PATH = hs.execute("printenv PATH", true)
 assert(USER_PATH and USER_PATH ~= "", "Failed to capture user PATH")
@@ -151,7 +153,7 @@ hs.hotkey.bind({ "ctrl", "option" }, "x", function()
 	-- hs.execute(string.format("/bin/zsh -i -c 'LC_ALL=en_US.UTF-8 %s'", 'get_ocr'))
 	-- runCmd(HOME .. "/.dotfiles/bin/get-ocr")
 	runCmd("get-ocr")
-	-- runCmd("get_ocr", { env = "login ""})
+	-- runCmd("get_ocr", { env = "login" })
 end)
 --
 

@@ -1,10 +1,31 @@
 #!/usr/bin/env bash
 
-function git_difft() {
-  local repo="${1:-$HOME/.dotfiles}"
-  echo "Comparing Git repository: $repo"
+function gdf() {
+  local mode="diff"
+  local pat="."
 
-  git -C "$repo" -c diff.external=difft diff HEAD~1 HEAD
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+    -l | --list) mode="list" ;;
+    -f | --fzf) mode="fzf" ;;
+    *) pat="$1" ;;
+    esac
+    shift
+  done
+
+  case "$mode" in
+  list)
+    git diff --relative --name-only HEAD~1 HEAD -- "$pat"
+    ;;
+  fzf)
+    local file
+    file=$(git diff --relative --name-only HEAD~1 HEAD -- "$pat" | fzf) || return
+    GIT_EXTERNAL_DIFF=difft git diff HEAD~1 HEAD -- "$file"
+    ;;
+  diff)
+    GIT_EXTERNAL_DIFF=difft git diff HEAD~1 HEAD -- "$pat"
+    ;;
+  esac
 }
 
 function rgn() {
@@ -67,13 +88,13 @@ function show-script-function() {
   sed -n "/^${1}() {/,/^}/p" "$2"
 }
 
-function vtt() {
-  ffmpeg -y -f avfoundation -i ":1" \
-    -ac 1 -ar 16000 -c:a pcm_s16le \
-    /tmp/recording.wav
-
-  phonon transcribe /tmp/recording.wav
-}
+# function vtt() {
+#   ffmpeg -y -f avfoundation -i ":1" \
+#     -ac 1 -ar 16000 -c:a pcm_s16le \
+#     /tmp/recording.wav
+#
+#   phonon transcribe /tmp/recording.wav
+# }
 
 function rgs() {
   local pattern
