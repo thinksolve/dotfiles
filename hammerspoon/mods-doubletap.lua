@@ -4,7 +4,11 @@ local MODIFIERS = { cmd = true, shift = true, alt = true, ctrl = true, fn = true
 
 -- keys: a key name ("cmd", "rightcmd", ...) or a list of names for the same
 --       modifier, e.g. { "cmd", "rightcmd" } to accept either side
-function M.bind(keys, threshold, callback)
+function M.bind(keys, callback, opts)
+	opts = opts or {}
+	local threshold = opts.threshold or 0.35 -- time between keyups
+	local maxHold = opts.maxHold or 2 -- fails if either keydown->keyup time exceeds this value
+
 	if type(keys) == "string" then
 		keys = { keys }
 	end
@@ -20,7 +24,6 @@ function M.bind(keys, threshold, callback)
 		valid[code] = true
 	end
 
-	local maxHold = 0.3
 	local lastTap, pressedAt = 0, nil
 	local types = hs.eventtap.event.types
 

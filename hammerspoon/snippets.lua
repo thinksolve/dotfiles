@@ -86,7 +86,7 @@ local function snippetChoices(snippets, query)
 			.concat({
 				snippet.name or "",
 				snippet.keyword or "",
-				snippet.content or "",
+				-- snippet.content or "", -- NOTE: dec-19-2026: why was this even here?
 			}, " ")
 			:lower()
 

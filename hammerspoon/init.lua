@@ -6,7 +6,7 @@ local snippets = require("snippets")
 local modsdoubletap = require("mods-doubletap")
 
 -- hs.hotkey.bind({ "ctrl", "option" }, "s", snippets.show)
-cmdDoubleTap = modsdoubletap.bind({ "cmd", "rightcmd" }, 0.35, snippets.show)
+cmdDoubleTap = modsdoubletap.bind({ "cmd", "rightcmd" }, snippets.show)
 
 local USER_PATH = hs.execute("printenv PATH", true)
 assert(USER_PATH and USER_PATH ~= "", "Failed to capture user PATH")
@@ -660,6 +660,7 @@ function open_term_and_run_og(opts)
 end
 
 local LSB = require("loopSafeBind")
+-- local LSB = require("loopSafeBind_dec18-2026")
 
 LSB.bind({ "option" }, "r", function()
 	open_term_and_run({ cmd = "recent" })
