@@ -26,7 +26,9 @@ local function is_dark()
 end
 
 local function get_colorscheme()
-  return is_dark() and "tokyonight-moon" or "catppuccin-latte"
+  return is_dark() and "tokyonight-moon" or "vscode"
+  -- return is_dark() and "tokyonight-moon" or "catppuccin-latte"
+  -- return is_dark() and "tokyonight-moon" or "lunaperche"
 end
 
 if not _G._colorscheme_watcher then

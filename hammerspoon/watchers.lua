@@ -11,10 +11,20 @@ local function reload_hs_if_a_file_changed(paths)
 	end
 end
 
+-- mytes speaker explicitly
+local function mute_builtin_output()
+	for _, dev in ipairs(hs.audiodevice.allOutputDevices()) do
+		if dev:transportType() == "Built-in" then
+			dev:setMuted(true)
+		end
+	end
+end
+
 local function do_screen_sleep_wake(event)
 	if event == hs.caffeinate.watcher.screensDidSleep then
 		hs.wifi.setPower(false) -- Wi-Fi off
-		hs.audiodevice.defaultOutputDevice():setMuted(true) -- Mute audio
+		-- hs.audiodevice.defaultOutputDevice():setMuted(true) -- Mute audio
+		mute_builtin_output()
 		hs.execute("/run/current-system/sw/bin/blueutil --power 0") -- Bluetooth off
 	elseif event == hs.caffeinate.watcher.systemDidWake then
 		hs.wifi.setPower(true) -- Wi-Fi on

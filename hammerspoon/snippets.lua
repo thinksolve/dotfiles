@@ -43,8 +43,7 @@ local actions = {
 }
 
 -- Snippets ------------------------------------------------------------
-
-local function loadSnippets()
+local function getSnippets()
 	local snippets = {}
 
 	local iter, dirObj = hs.fs.dir(snippetsPath)
@@ -76,36 +75,126 @@ local function loadSnippets()
 	return snippets
 end
 
+local getSnippetsCached = (function()
+	local cache, cacheStamp
+
+	-- this fn could be moved out ...
+	local function dirStamp()
+		local newest, count = 0, 0
+		local iter, dirObj = hs.fs.dir(snippetsPath)
+		if not iter then
+			return "missing"
+		end
+
+		for file in iter, dirObj do
+			if file:match("%.json$") then
+				local attrs = hs.fs.attributes(snippetsPath .. "/" .. file)
+				if attrs and attrs.modification > newest then
+					newest = attrs.modification
+				end
+				count = count + 1
+			end
+		end
+
+		return newest .. ":" .. count -- count catches deletions
+	end
+
+	return function()
+		local stamp = dirStamp()
+
+		if cache and stamp == cacheStamp then
+			return cache
+		end
+		hs.alert.show("snippets loaded without cache")
+
+		cache = getSnippets()
+		cacheStamp = stamp
+		return cache
+	end
+end)()
+
+local function wordStartFind(s, q)
+	-- treat any non-alphanumeric as a word separator, then look for q at a word start
+	local normalized = " " .. (s:gsub("[^%w]", " "))
+	return normalized:find(" " .. q, 1, true) ~= nil
+end
+
+local function score(snippet, query)
+	local kw = (snippet.keyword or ""):lower()
+	local name = (snippet.name or ""):lower()
+
+	if query == "" then
+		return 0
+	end
+
+	if kw == query then
+		return 100
+	end -- exact keyword
+	if kw:sub(1, #query) == query then
+		return 90
+	end -- keyword prefix
+	if name:sub(1, #query) == query then
+		return 80
+	end -- name prefix
+	if wordStartFind(kw, query) then
+		return 70
+	end -- keyword word-start
+	if wordStartFind(name, query) then
+		return 60
+	end -- name word-start
+	if kw:find(query, 1, true) then
+		return 40
+	end -- keyword substring
+	if name:find(query, 1, true) then
+		return 30
+	end -- name substring
+
+	return nil -- no match
+end
+
 local function snippetChoices(snippets, query)
 	query = query:lower()
 
-	local choices = {}
+	local scored = {}
 
 	for _, snippet in ipairs(snippets) do
-		local searchable = table
-			.concat({
-				snippet.name or "",
-				snippet.keyword or "",
-				-- snippet.content or "", -- NOTE: dec-19-2026: why was this even here?
-			}, " ")
-			:lower()
-
-		if query == "" or searchable:find(query, 1, true) then
-			table.insert(choices, {
-				text = snippet.name or snippet.keyword or "Untitled",
-				subText = snippet.keyword or "",
-				content = snippet.content,
+		local s = score(snippet, query)
+		if s then
+			table.insert(scored, {
+				score = s,
+				sortKey = (snippet.keyword or snippet.name or ""):lower(),
+				choice = {
+					text = snippet.name or snippet.keyword or "Untitled",
+					subText = snippet.keyword or "",
+					content = snippet.content,
+					uid = snippet.uid,
+				},
 			})
 		end
 	end
 
+	table.sort(scored, function(a, b)
+		if a.score ~= b.score then
+			return a.score > b.score
+		end
+		return a.sortKey < b.sortKey
+	end)
+
+	local choices = {}
+	-- for _, item in ipairs(scored) do
+	-- 	table.insert(choices, item.choice)
+	--
+	-- capping list, since this runs per keystroke .. i dont scroll the chooser anyway
+	for i = 1, math.min(#scored, 15) do
+		choices[i] = scored[i].choice
+	end
 	return choices
 end
 
 -- Chooser -------------------------------------------------------------
 
 function M.show()
-	local snippets = loadSnippets()
+	local snippets = getSnippetsCached()
 
 	local chooser = hs.chooser.new(function(choice)
 		if not choice then
@@ -120,7 +209,7 @@ function M.show()
 
 		-- snippet row: paste it
 		hs.pasteboard.setContents(choice.content)
-		hs.eventtap.keyStroke({ "cmd" }, "v")
+		hs.eventtap.keyStroke({ "cmd" }, "v", 1000)
 	end)
 
 	local function makeChoices(query)

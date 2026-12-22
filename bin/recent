@@ -12,9 +12,9 @@ RECENT_DB=${RECENT_DB:-${XDG_DATA_HOME:-$HOME/.local/share}/recent/files}
 RECENT_DIR=$(dirname "$RECENT_DB")
 
 __editable_path() {
-  local p=$1
+  local p=$(realpath "$1")
   [[ -d $p ]] && return 0
-  case $(file --mime-type -b -- "$p") in
+  case $(file -L --mime-type -b -- "$p") in # adding '-L' fixes issue with yazi using recent as opener .. but dont know why yet
   text/* | application/json | application/x-yaml | application/xml | application/x-shellscript) return 0 ;;
   esac
   return 1
@@ -44,7 +44,8 @@ _opener_allowed() {
   local target="$2"
 
   local mime
-  mime=$(file --mime-type -b -- "$target")
+  # mime=$(file --mime-type -b -- "$target")
+  mime=$(file -L --mime-type -b -- "$target")
 
   case "$opener" in
   nvim)

@@ -5,7 +5,6 @@ hs.alert.show("hs init.lua loaded")
 local snippets = require("snippets")
 local modsdoubletap = require("mods-doubletap")
 
--- hs.hotkey.bind({ "ctrl", "option" }, "s", snippets.show)
 cmdDoubleTap = modsdoubletap.bind({ "cmd", "rightcmd" }, snippets.show)
 
 local USER_PATH = hs.execute("printenv PATH", true)
@@ -32,103 +31,94 @@ require("submodules")
 
 local watchers = require("watchers") -- set as variable in case want to stop a watcher
 local window_management = require("window-management")
-local space_management = require("space-management")
 
--- local function merge_modifiers_old(base_mods, ...)
--- 	return { table.unpack(base_mods), ... }
+-- local function merge_modifiers(base_mods, ...)
+-- 	local new_mods = { table.unpack(base_mods) }
+--
+-- 	--NOTE: deduplicating logic below for additional entries
+--
+-- 	local exists = {}
+--
+-- 	-- Mark existing modifiers
+-- 	for _, mod in ipairs(new_mods) do
+-- 		exists[mod] = true
+-- 	end
+--
+-- 	-- Add new modifiers only if they don't exist
+-- 	for _, mod in ipairs({ ... }) do
+-- 		if not exists[mod] then
+-- 			table.insert(new_mods, mod)
+-- 			exists[mod] = true
+-- 		end
+-- 	end
+--
+-- 	return new_mods
 -- end
-
-local function merge_modifiers(base_mods, ...)
-	local new_mods = { table.unpack(base_mods) }
-
-	--NOTE: deduplicating logic below for additional entries
-
-	local exists = {}
-
-	-- Mark existing modifiers
-	for _, mod in ipairs(new_mods) do
-		exists[mod] = true
-	end
-
-	-- Add new modifiers only if they don't exist
-	for _, mod in ipairs({ ... }) do
-		if not exists[mod] then
-			table.insert(new_mods, mod)
-			exists[mod] = true
-		end
-	end
-
-	return new_mods
-end
-
+--
 -- NOTE: not really useful to me anymore with cycling windows
--- local space_mod = { "ctrl" }
--- hs.hotkey.bind(space_mod, "q", space_management.close_all_spaces_but_two)
--- hs.hotkey.bind(space_mod, "-", space_management.close_this_space)
--- hs.hotkey.bind(merge_modifiers(space_mod, "shift"), "-", space_management.add_new_space)
+-- -- local space_management = require("space-management")
 
-local screen_position_mod = { "command", "option" }
-
-hs.hotkey.bind(screen_position_mod, "Left", window_management.LeftHalf)
-hs.hotkey.bind(screen_position_mod, "Right", window_management.RightHalf)
-hs.hotkey.bind(screen_position_mod, "Up", window_management.TopHalf)
-hs.hotkey.bind(screen_position_mod, "Down", window_management.BottomHalf)
-hs.hotkey.bind(screen_position_mod, "Space", window_management.FullScreen)
--- hs.hotkey.bind(screen_position_mod, "Return", window_management.FullScreen)
-
-local cycle_windows = { "command" }
-hs.hotkey.bind(cycle_windows, ".", function()
+-- hs.hotkey.bind("ctrl", "q", space_management.close_all_spaces_but_two)
+-- hs.hotkey.bind("ctrl", "-", space_management.close_this_space)
+-- hs.hotkey.bind(merge_modifiers("ctrl", "shift"), "-", space_management.add_new_space)
+hs.hotkey.bind("command", ".", function()
 	window_management.cycleWindows("right")
 end)
-hs.hotkey.bind(merge_modifiers(cycle_windows, "shift"), ".", function()
+hs.hotkey.bind("command-shift", ".", function()
 	window_management.cycleWindows("left")
 end)
 
-local goto_app_mod = { "command", "option" }
-hs.hotkey.bind(goto_app_mod, "b", function()
+hs.hotkey.bind("command-option", "Left", window_management.LeftHalf)
+hs.hotkey.bind("command-option", "Right", window_management.RightHalf)
+hs.hotkey.bind("command-option", "Up", window_management.TopHalf)
+hs.hotkey.bind("command-option", "Down", window_management.BottomHalf)
+hs.hotkey.bind("command-option", "Space", window_management.FullScreen)
+-- hs.hotkey.bind("command-option", "Return", window_management.FullScreen)
+
+hs.hotkey.bind("command-option", "b", function()
 	window_management.toggle_app("Brave Browser")
 end)
 
-hs.hotkey.bind(goto_app_mod, "t", function()
+hs.hotkey.bind("command-option", "t", function()
 	window_management.toggle_app_bundle_id(DEFAULT_TERM_ID)
 end)
 
-hs.hotkey.bind(goto_app_mod, "s", function()
+hs.hotkey.bind("command-option", "s", function()
 	-- window_management.toggle_app("Spotify")
 
 	local spotify_bundle_id = "com.brave.Browser.app.pjibgclleladliembfgfagdaldikeohf"
 	window_management.toggle_app_bundle_id(spotify_bundle_id)
 end)
 
-hs.hotkey.bind(goto_app_mod, "m", function()
+hs.hotkey.bind("command-option", "m", function()
 	window_management.goto_app("messages.app")
 	-- window_management.toggle_open_close_by_bundle_id("com.apple.MobileSMS")
 end)
 
-hs.hotkey.bind(goto_app_mod, "n", function()
+hs.hotkey.bind("command-option", "n", function()
 	-- window_management.toggle_app("Notes")
 	window_management.toggle_open_close_by_bundle_id("com.apple.Notes")
 end)
 
-hs.hotkey.bind(goto_app_mod, "l", function()
+hs.hotkey.bind("command-option", "l", function()
 	-- window_management.toggle_app("Mail")
 	window_management.toggle_open_close_by_bundle_id("com.apple.mail")
 end)
 
-hs.hotkey.bind(goto_app_mod, "k", function()
+hs.hotkey.bind("command-option", "k", function()
 	-- window_management.toggle_app("Calendar")
 	window_management.toggle_open_close_by_bundle_id("com.apple.iCal")
 end)
 
-hs.hotkey.bind(goto_app_mod, "f", function()
+hs.hotkey.bind("command-option", "f", function()
 	window_management.toggle_open_close_by_bundle_id("com.runningwithcrayons.Alfred")
 end)
 
-hs.hotkey.bind(goto_app_mod, "a", function()
+hs.hotkey.bind("command-option", "a", function()
 	window_management.toggle_open_close_by_bundle_id("com.apple.ActivityMonitor")
 end)
 
-function runCmd(cmd, opts)
+local function runCmd(cmd, opts)
 	opts = opts or {}
 
 	local env = opts.env or "user"
@@ -149,7 +139,7 @@ function runCmd(cmd, opts)
 	end
 end
 
-hs.hotkey.bind({ "ctrl", "option" }, "x", function()
+hs.hotkey.bind("ctrl-option", "x", function()
 	-- hs.execute(string.format("/bin/zsh -i -c 'LC_ALL=en_US.UTF-8 %s'", 'get_ocr'))
 	-- runCmd(HOME .. "/.dotfiles/bin/get-ocr")
 	runCmd("get-ocr")
@@ -169,11 +159,11 @@ local function runCommandInTerminal(command)
     ]]
 	hs.osascript.applescript(script)
 end
-hs.hotkey.bind({ "ctrl", "option" }, "z", function()
+hs.hotkey.bind("ctrl-option", "z", function()
 	runCommandInTerminal("get_latex")
 end)
 
-hs.hotkey.bind({ "ctrl", "option" }, "h", function()
+hs.hotkey.bind("ctrl-option", "h", function()
 	runCmd("toggle_desktop", { env = "login" })
 end)
 
@@ -713,16 +703,6 @@ end)
 
 --
 
--- local TG = require("termGuard")
--- TG.watch({
--- 	hotkey_ctrl_option_d,
--- 	hotkey_option_d,
--- 	hotkey_option_f,
--- 	hotkey_option_y,
--- 	hotkey_option_r,
--- 	hotkey_option_h,
--- })
-
 --------------------------------------------------------------------------------
 -- 100 % self-contained silent capture → clipboard
 -- ⌘⌥C  : start
@@ -776,43 +756,42 @@ end)
 
 hs.loadSpoon("KeystrokeShell")
 
-local spoon_bind_mods = { "shift", "option" }
 local ks = spoon.KeystrokeShell
 
-ks:bind(spoon_bind_mods, "g", {
+ks:bind("shift-option", "g", {
 	command_string = function(q, esc)
 		return string.format("s -p google '%s'", esc(q))
 		-- return "open 'https://www.google.com/search?q=" .. hs.http.encodeForQuery(q) .. "'"
 	end,
 })
-	:bind(spoon_bind_mods, "y", {
+	:bind("shift-option", "y", {
 		command_string = function(q, esc)
 			return string.format("s -p youtube '%s'", esc(q))
 		end,
 	})
-	:bind(spoon_bind_mods, "p", {
+	:bind("shift-option", "p", {
 		command_string = function(q, esc)
 			return string.format("s -p perplexity '%s'", esc(q))
 			-- return "open 'https://www.perplexity.ai/?q=" .. q .. "'"
 		end,
 	})
-	:bind(spoon_bind_mods, "t", {
+	:bind("shift-option", "t", {
 		command_string = function(q)
 			-- return string.format("%s", q)
 			return string.format("open -b com.github.wez.wezterm --args start -- zsh -ic '%s; echo; exec zsh'", q)
 		end,
 	})
-	:bind(spoon_bind_mods, "o", {
+	:bind("shift-option", "o", {
 		command_string = function(q)
 			return string.format("open -a '%s'", q)
 		end,
 	})
-	:bind(spoon_bind_mods, "w", {
+	:bind("shift-option", "w", {
 		command_string = function(q, esc)
 			return string.format("s -p wolfram '%s'", esc(q))
 		end,
 	})
-	:bind(spoon_bind_mods, "s", {
+	:bind("shift-option", "s", {
 		command_string = function(q, esc)
 			return string.format("s -p grokipedia '%s'", esc(q))
 		end,
@@ -835,23 +814,13 @@ ks:bindModal({ "option" }, "space") -- uses all the key->action pairs from `:bin
 -- 	print("let the record show that K was pressed")
 -- end)
 
--- TEST: ASSERTS
--- hs.hotkey.bind({ "cmd" }, "1", function()
--- 	assert(false, "Hotkey 1 failed!")
--- 	print("This never runs")
--- end)
---
--- hs.hotkey.bind({ "cmd" }, "2", function()
--- 	print("Hotkey 2 works fine")
--- end)
--- TEST: ASSERTS
 --
 -- Block only the Music app from staying open
 local blockedApps = {
 	["Music"] = true, -- Apple Music
 }
 
-local appWatcher = hs.application.watcher.new(function(appName, eventType, app)
+appWatcher = hs.application.watcher.new(function(appName, eventType, app)
 	if eventType == hs.application.watcher.launched and blockedApps[appName] then
 		app:kill()
 	end
