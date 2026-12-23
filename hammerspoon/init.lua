@@ -17,7 +17,7 @@ local TERM = {
 	ghostty = "com.mitchellh.ghostty",
 	kitty = "net.kovidgoyal.kitty",
 	terminal = "com.apple.Terminal",
-	-- iterm2 = "com.googlecode.iterm2",
+	iterm2 = "com.googlecode.iterm2",
 }
 local DEFAULT_TERM_ID = TERM.wezterm
 local DEFAULT_TERM_NAME = DEFAULT_TERM_ID:match("[^.]+$") -- e.g. print(("com.mitchellh.ghostty"):match("[^.]+$")) --> ghostty
@@ -649,33 +649,39 @@ function open_term_and_run_og(opts)
 	end
 end
 
-local LSB = require("loopSafeBind")
--- local LSB = require("loopSafeBind_dec18-2026")
+-- local LSB = require("loopSafeBind")
 
-LSB.bind({ "option" }, "r", function()
+local noTerm = require("hotKeyGuard")({
+	TERM.wezterm,
+	TERM.ghostty,
+	TERM.kitty,
+	TERM.terminal,
+})
+
+noTerm.bind({ "option" }, "r", function()
 	open_term_and_run({ cmd = "recent" })
 	-- note: simulated control r, whether with osascript or hs.eventtap.keyStroke
 	-- is somehow intercepted by macos, havent figured it out
 end)
 
-LSB.bind({ "option" }, "y", function()
+noTerm.bind({ "option" }, "y", function()
 	open_term_and_run({ cmd = "yazi" })
 end)
 
-LSB.bind({ "option" }, "f", function()
+noTerm.bind({ "option" }, "f", function()
 	open_term_and_run({ cmd = "fzd file" })
 end)
 
-LSB.bind({ "option" }, "d", function()
+noTerm.bind({ "option" }, "d", function()
 	open_term_and_run({ cmd = "fzd dir" })
 end)
 
-LSB.bind({ "ctrl-option" }, "d", function()
+noTerm.bind({ "ctrl-option" }, "d", function()
 	open_term_and_run({ cmd = "fzd" })
 	-- open_term_and_run({ key = "ctrl-option-d" })
 end)
 
-LSB.bind({ "option" }, "h", function()
+noTerm.bind({ "option" }, "h", function()
 	open_term_and_run({ key = "option-h", exit = false })
 
 	-- open_term_and_run({ cmd = "send_key option h", exit = false })
@@ -697,7 +703,7 @@ LSB.bind({ "option" }, "h", function()
 	-- end)
 end)
 
-LSB.bind({ "option" }, "n", function()
+noTerm.bind({ "option" }, "n", function()
 	open_term_and_run({ cmd = "nvim ~/.config/nvim" })
 end)
 

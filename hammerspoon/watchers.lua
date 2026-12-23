@@ -28,6 +28,7 @@ local function do_screen_sleep_wake(event)
 		hs.execute("/run/current-system/sw/bin/blueutil --power 0") -- Bluetooth off
 	elseif event == hs.caffeinate.watcher.systemDidWake then
 		hs.wifi.setPower(true) -- Wi-Fi on
+		hs.execute("/run/current-system/sw/bin/blueutil --power 1") -- Bluetooth off
 	end
 end
 
